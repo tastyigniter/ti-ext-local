@@ -77,7 +77,7 @@ use Override;
  * @method static float|int minimumOrderTotal(void $orderType = null)
  * @method static Collection getDeliveryChargeConditions()
  * @method static bool checkMinimumOrderTotal(void $cartTotal, void $orderType = null)
- * @method static float|int checkDistance()
+ * @method static float|null checkDistance()
  * @method static void checkDeliveryCoverage(\Igniter\Flame\Geolite\Model\Location|null $userPosition = null)
  * @method static Collection searchByCoordinates(CoordinatesInterface $coordinates, int $limit = 20)
  * @method static \Igniter\Local\Classes\Location bindEvent(string $event, callable $callback, int $priority = 0)

@@ -44,6 +44,27 @@ it('does not geocode address if coordinates already exists and not dirty', funct
         ->and($location->location_lng)->toBe(-122.4194155);
 });
 
+it('geocodes address when switching to automatic coordinates', function(): void {
+    $location = Location::factory()->createQuietly([
+        'location_lat' => 52.415884,
+        'location_lng' => -1.603648,
+        'is_auto_lat_lng' => false,
+    ]);
+
+    Geocoder::shouldReceive('geocode')->once()->andReturn(collect([
+        GeoliteLocation::createFromArray([
+            'latitude' => 42.251835,
+            'longitude' => -83.026186,
+        ]),
+    ]));
+
+    $location->is_auto_lat_lng = true;
+    $location->save();
+
+    expect($location->location_lat)->toBe(42.251835)
+        ->and($location->location_lng)->toBe(-83.026186);
+});
+
 it('searchOrDefaultDeliveryArea returns the matching delivery area if found', function(): void {
     $location = Location::factory()->create();
     $area1 = LocationArea::factory()->create([
