@@ -15,6 +15,4 @@ return new class extends Migration
             $table->renameColumn('sale_type', 'reviewable_type');
         });
     }
-
-    public function down(): void {}
 };

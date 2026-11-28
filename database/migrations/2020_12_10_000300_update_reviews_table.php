@@ -22,8 +22,6 @@ return new class extends Migration
         $this->updateMorphsOnReviews();
     }
 
-    public function down(): void {}
-
     protected function updateMorphsOnReviews(): void
     {
         if (DB::table('igniter_reviews')
