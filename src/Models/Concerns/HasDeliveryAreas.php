@@ -46,6 +46,7 @@ trait HasDeliveryAreas
             'location_country_id',
             'location_lat',
             'location_lng',
+            'is_auto_lat_lng',
         ];
         if ($this->location_lat && $this->location_lng && !$this->isDirty($attributesToCheck)) {
             return;

@@ -18,6 +18,4 @@ return new class extends Migration
             $table->text('last_location_area');
         });
     }
-
-    public function down(): void {}
 };

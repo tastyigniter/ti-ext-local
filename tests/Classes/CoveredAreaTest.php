@@ -55,6 +55,27 @@ it('calculates delivery amount using delivery charges correctly', function(): vo
         ->and($coveredArea->deliveryAmount(40))->toBe(20.0);
 });
 
+it('does not apply distance charges when distance cannot be calculated', function(): void {
+    $model = Mockery::mock(LocationArea::class);
+    $model->shouldReceive('offsetExists')->andReturnTrue();
+    $model->shouldReceive('extendableGet')->with('conditions')->andReturn([
+        ['type' => 'all', 'amount' => 3, 'total' => 0, 'priority' => 1],
+    ]);
+    $model->shouldReceive('extendableGet')->with('boundaries')->andReturn([
+        'distance' => [
+            ['distance' => 5, 'type' => 'equals_or_less', 'charge' => 2, 'priority' => 1],
+            ['distance' => 10, 'type' => 'equals_or_less', 'charge' => 6, 'priority' => 2],
+        ],
+    ]);
+    Location::shouldReceive('userPosition')->andReturn($userPosition = mock(GeoliteLocation::class));
+    $userPosition->shouldReceive('isValid')->andReturnTrue();
+    Location::shouldReceive('checkDistance')->andReturnNull();
+
+    $coveredArea = new CoveredArea($model);
+
+    expect($coveredArea->deliveryAmount(100))->toBe(3.0);
+});
+
 it('returns minimum order total correctly', function(): void {
     $model = Mockery::mock(LocationArea::class);
     $model->shouldReceive('offsetExists')->andReturnTrue();

@@ -72,7 +72,11 @@ class CoveredArea
             return 0;
         }
 
-        $distanceFromLocation = round(Location::checkDistance(), 2);
+        if (is_null($distance = Location::checkDistance())) {
+            return 0;
+        }
+
+        $distanceFromLocation = round($distance, 2);
 
         $condition = $distanceCharges
             ->sortBy('priority')
