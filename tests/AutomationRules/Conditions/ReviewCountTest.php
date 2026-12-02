@@ -105,3 +105,7 @@ it('throws exception when neither order nor reservation object is provided in pa
 
     expect(fn() => $reviewCount->isTrue($params))->toThrow(AutomationException::class);
 });
+
+it('works with order and reservation events', function(): void {
+    expect((new ReviewCount)->eventGroups())->toBe(['order', 'reservation']);
+});
