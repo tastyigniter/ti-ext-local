@@ -26,12 +26,23 @@ class ReviewCount extends BaseModelAttributesCondition
         ];
     }
 
+    /**
+     * Event groups this condition works with, used to filter the automation editor.
+     * @return array<int, string>
+     */
+    public function eventGroups(): array
+    {
+        return ['order', 'reservation'];
+    }
+
     #[Override]
     public function defineModelAttributes(): array
     {
         return [
             'review_count' => [
                 'label' => 'Number of reviews',
+                'type' => 'number',
+                'operators' => ['is', 'is_not', 'greater', 'less', 'equals_or_greater', 'equals_or_less'],
             ],
         ];
     }

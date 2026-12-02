@@ -22,6 +22,10 @@ it('returns correct condition details', function(): void {
     ]);
 });
 
+it('works with order and reservation events only', function(): void {
+    expect((new ReviewCount)->eventGroups())->toBe(['order', 'reservation']);
+});
+
 it('defines model attributes correctly', function(): void {
     $reviewCount = new ReviewCount;
 
