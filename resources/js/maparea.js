@@ -1,202 +1,258 @@
-+function ($) {
+/*
+ * Map area form widget
+ *
+ * Data attributes:
+ * - data-control="map-area" - enables the widget on an element
+ */
+;(function () {
     "use strict";
 
-    var MapArea = function (element, options) {
-        this.$el = $(element)
-        this.$form = this.$el.closest('form')
-        this.$mapView = null
-        this.options = options || {}
-        this.$sortable = null
-        this.$sortableEl = null
-        this.$sortableContainer = $(this.options.sortableContainer, this.$el)
+    const {data: getData} = ti.utils
 
-        this.init()
-    }
+    class MapArea {
+        constructor(element, options) {
+            this.el = element
+            this.form = this.el.closest('form')
+            this.mapViewEl = null
+            this.options = options || {}
+            this.sortable = null
+            this.sortableEl = null
 
-    MapArea.prototype.init = function () {
-        $(window).on('recordEditorModalShown', $.proxy(this.onModalShown, this))
+            this.init()
+        }
 
-        this.$el.on('click', '[data-control="load-area"]', $.proxy(this.onLoadArea, this))
-        this.$el.on('click', '[data-control="remove-area"]', $.proxy(this.onRemoveArea, this))
+        init() {
+            this.onModalShownHandler = (event) => this.onModalShown(event)
+            this.onLoadAreaHandler = (event, el) => this.onLoadArea(event, el)
+            this.onRemoveAreaHandler = (event, el) => this.onRemoveArea(event, el)
+            this.onShapeClickedHandler = (event) => this.onShapeClicked(event)
+            this.onShapeTypeToggleHandler = (event) => this.onShapeTypeToggle(event)
+            this.bindSortingHandler = () => this.bindSorting()
 
-        $(document).render($.proxy(this.bindSorting, this))
+            window.addEventListener('ti:recordEditor.modalShown', this.onModalShownHandler)
+            ti.on(this.el, 'click', '[data-control="load-area"]', this.onLoadAreaHandler)
+            ti.on(this.el, 'click', '[data-control="remove-area"]', this.onRemoveAreaHandler)
+            document.addEventListener('ti:render', this.bindSortingHandler)
 
-        this.bindSorting()
-    }
+            this.bindSorting()
+        }
 
-    MapArea.prototype.bindSorting = function () {
-        this.$sortableContainer = $(this.options.sortableContainer, this.$el)
+        dispose() {
+            window.removeEventListener('ti:recordEditor.modalShown', this.onModalShownHandler)
+            ti.off(this.el, 'click', '[data-control="load-area"]', this.onLoadAreaHandler)
+            ti.off(this.el, 'click', '[data-control="remove-area"]', this.onRemoveAreaHandler)
+            document.removeEventListener('ti:render', this.bindSortingHandler)
+            this.unbindMapView()
+            this.destroySortable()
+            ti.widget.forget(this.el, 'mapArea')
 
-        var el = this.$sortableContainer.get(0)
-        if (!el)
-            return
+            this.el = null
+            this.form = null
+            this.options = null
+        }
 
-        if (this.$sortable && this.$sortableEl === el)
-            return
+        getSortableContainer() {
+            return this.el.querySelector(this.options.sortableContainer)
+        }
 
-        if (this.$sortable) {
-            try {
-                this.$sortable.destroy()
-            } catch (e) {
+        bindSorting() {
+            if (!this.el) return
+
+            const el = this.getSortableContainer()
+            if (!el)
+                return
+
+            if (this.sortable && this.sortableEl === el)
+                return
+
+            this.destroySortable()
+
+            this.sortableEl = el
+            this.sortable = Sortable.create(el, {
+                handle: this.options.sortableHandle,
+                onEnd: (event) => this.onSortEnd(event),
+            })
+        }
+
+        destroySortable() {
+            if (this.sortable) {
+                try {
+                    this.sortable.destroy()
+                } catch (e) {
+                }
             }
-            this.$sortable = null
+
+            this.sortable = null
+            this.sortableEl = null
         }
 
-        this.$sortableEl = el
-        this.$sortable = Sortable.create(el, {
-            handle: this.options.sortableHandle,
-            onEnd: $.proxy(this.onSortEnd, this),
-        })
-    }
-
-    MapArea.prototype.onModalShown = function (event, $modalEl) {
-        var $typeInput = $modalEl.find('[data-toggle="map-shape"]'),
-            $checkedTypeInput = $modalEl.find('[data-toggle="map-shape"]:checked')
-
-        this.$mapView = $modalEl.find('[data-control="map-view"]')
-
-        $typeInput.on('change', $.proxy(this.onShapeTypeToggle, this))
-
-        if ($checkedTypeInput.val() === 'polygon' || $checkedTypeInput.val() === 'circle')
-            this.refreshMap();
-
-        this.$mapView.on('click.shape.ti.mapview', '.map-view', $.proxy(this.onShapeClicked, this))
-    }
-
-    MapArea.prototype.refreshMap = function () {
-        if (this.$mapView.length && !this.$mapView.find('.map-view').children().length) {
-            this.$mapView.mapView('refresh');
+        getMapView() {
+            return this.mapViewEl ? ti.widget.getOrCreate(this.mapViewEl, 'mapView') : null
         }
-    }
 
-    MapArea.prototype.onLoadArea = function (event) {
-        var self = this,
-            $button = $(event.currentTarget),
-            $area = $button.closest('[data-control="area"]')
+        unbindMapView() {
+            if (!this.mapViewEl) return
 
-        new $.ti.recordEditor.modal({
-            alias: this.options.alias,
-            recordId: $area.data('areaId'),
-            onSubmit: $.proxy(self.onSubmitForm, self),
-            onSave: function () {
-                this.hide()
+            this.mapViewEl.removeEventListener('ti:mapView.shapeClick', this.onShapeClickedHandler)
+            this.mapViewEl = null
+        }
+
+        onModalShown(event) {
+            const modalEl = event.detail.element,
+                checkedTypeInput = modalEl.querySelector('[data-toggle="map-shape"]:checked')
+
+            this.unbindMapView()
+            this.mapViewEl = modalEl.querySelector('[data-control="map-view"]')
+
+            modalEl.querySelectorAll('[data-toggle="map-shape"]').forEach((input) => {
+                input.addEventListener('change', this.onShapeTypeToggleHandler)
+            })
+
+            if (checkedTypeInput && (checkedTypeInput.value === 'polygon' || checkedTypeInput.value === 'circle'))
+                this.refreshMap()
+
+            if (this.mapViewEl)
+                this.mapViewEl.addEventListener('ti:mapView.shapeClick', this.onShapeClickedHandler)
+        }
+
+        refreshMap() {
+            if (!this.mapViewEl) return
+
+            const mapContainer = this.mapViewEl.querySelector('.map-view')
+            if (mapContainer && !mapContainer.children.length) {
+                this.getMapView().refresh()
             }
-        })
-    }
-
-    MapArea.prototype.onRemoveArea = function (event) {
-        var $button = $(event.currentTarget),
-            confirmMsg = $button.data('confirmMessage'),
-            $selectedArea = $button.closest('[data-control="area"]'),
-            areaId = $selectedArea.data('areaId')
-
-        var removeArea = $.proxy(function () {
-            $.ti.loadingIndicator.show()
-            $.request(this.options.removeHandler, {
-                data: {areaId: areaId},
-            }).done(function () {
-                $selectedArea.remove()
-            }).always(function () {
-                $.ti.loadingIndicator.hide()
-            });
-        }, this)
-
-        if (confirmMsg && confirmMsg.length) {
-            $.ti.flashMessage.confirm(confirmMsg, removeArea)
-
-            return
         }
 
-        removeArea()
-    }
+        onLoadArea(event, button) {
+            const area = button.closest('[data-control="area"]')
 
-    MapArea.prototype.onSortEnd = function (event) {
-        if (event.oldIndex === event.newIndex)
-            return
-
-        var ids = this.$sortableContainer
-            .find('[data-control="area"] input[type="hidden"]')
-            .map(function () {
-                return $(this).val()
-            }).get()
-
-        var data = {}
-        data[this.options.sortableInputName] = ids
-
-        $.ti.loadingIndicator.show()
-        $.request(this.options.sortHandler, {
-            data: data,
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        });
-    }
-
-    MapArea.prototype.createShape = function (shapeId) {
-        var $areaContainer = this.$el.find('#' + shapeId),
-            $areaShape = $areaContainer.find('[data-map-shape]'),
-            shapeOptions = $areaShape.data()
-
-        this.$mapView.mapView('createShape', $areaShape, shapeOptions)
-    }
-
-    // EVENT HANDLERS
-    // ============================
-
-    MapArea.prototype.onShapeClicked = function (event, mapObject, shape) {
-        if (!shape)
-            return;
-
-        if (!shape.getId())
-            return;
-
-        this.$mapView.mapView('editShape', shape);
-        this.$mapView.mapView('resize')
-    }
-
-    MapArea.prototype.onShapeTypeToggle = function (event) {
-        var $input = $(event.target),
-            $container = $input.closest('[data-control="area-form"]'),
-            areaId = $container.find('[data-map-shape]').data('id'),
-            type = $input.val()
-
-        if (type === 'address')
-            return
-
-        this.refreshMap()
-
-        var shape = this.$mapView.mapView('getShape', areaId)
-        if (shape.options) {
-            shape.options.default = type
-            this.$mapView.mapView('hideShape', areaId).mapView('showShape', areaId, type)
-            window.setTimeout(function () {
-                this.$mapView.mapView('resize')
-            }.bind(this), 200);
-        }
-    }
-
-    MapArea.prototype.onSubmitForm = function (event) {
-        try {
-            var shapeData = this.$mapView.mapView('getShapeData'),
-                $modalForm = this.$mapView.closest('[data-control="area-form"]')
-        } catch (ex) {
-            throw new Error(ex);
+            new ti.recordEditor.modal({
+                alias: this.options.alias,
+                recordId: getData(area, 'area-id'),
+                onSubmit: (context) => this.onSubmitForm(context),
+                onSave() {
+                    this.hide()
+                },
+            })
         }
 
-        for (var shapeId in shapeData) {
-            var circle = shapeData[shapeId].circle,
-                polygon = shapeData[shapeId].polygon,
-                vertices = shapeData[shapeId].vertices,
-                color = $modalForm.find('[data-map-shape]').data('color')
+        onRemoveArea(event, button) {
+            const confirmMsg = getData(button, 'confirm-message'),
+                selectedArea = button.closest('[data-control="area"]'),
+                areaId = getData(selectedArea, 'area-id')
 
-            $modalForm.find('[data-shape-value="color"]').val(color)
-            $modalForm.find('[data-shape-value="circle"]').val(JSON.stringify(circle))
-            $modalForm.find('[data-shape-value="polygon"]').val(polygon)
-            $modalForm.find('[data-shape-value="vertices"]').val(JSON.stringify(vertices))
+            const removeArea = () => {
+                ti.loadingIndicator.show()
+                ti.request(this.options.removeHandler, {
+                    data: {areaId},
+                }).then(() => {
+                    selectedArea.remove()
+                }).catch(() => {
+                }).finally(() => {
+                    ti.loadingIndicator.hide()
+                })
+            }
+
+            if (confirmMsg && String(confirmMsg).length) {
+                ti.flashMessage.confirm(confirmMsg, removeArea)
+
+                return
+            }
+
+            removeArea()
+        }
+
+        onSortEnd(event) {
+            if (event.oldIndex === event.newIndex)
+                return
+
+            const container = this.getSortableContainer(),
+                ids = Array.from(container.querySelectorAll('[data-control="area"] input[type="hidden"]')).map((input) => input.value),
+                data = {}
+
+            data[this.options.sortableInputName] = ids
+
+            ti.loadingIndicator.show()
+            ti.request(this.options.sortHandler, {
+                data,
+            }).catch(() => {
+            }).finally(() => {
+                ti.loadingIndicator.hide()
+            })
+        }
+
+        createShape(shapeId) {
+            const areaContainer = this.el.querySelector('#'+shapeId),
+                areaShape = areaContainer ? areaContainer.querySelector('[data-map-shape]') : null
+
+            if (!areaShape || !this.getMapView()) return
+
+            this.getMapView().createShape(areaShape, ti.utils.dataOptions(areaShape))
+        }
+
+        // EVENT HANDLERS
+        // ============================
+
+        onShapeClicked(event) {
+            const shape = event.detail.shape
+
+            if (!shape || !shape.getId())
+                return
+
+            const mapView = this.getMapView()
+            mapView.editShape(shape)
+            mapView.resize()
+        }
+
+        onShapeTypeToggle(event) {
+            const input = event.target,
+                container = input.closest('[data-control="area-form"]'),
+                shapeEl = container ? container.querySelector('[data-map-shape]') : null,
+                areaId = shapeEl ? getData(shapeEl, 'id') : undefined,
+                type = input.value
+
+            if (type === 'address')
+                return
+
+            this.refreshMap()
+
+            const mapView = this.getMapView(),
+                shape = mapView ? mapView.getShape(areaId) : null
+
+            if (shape && shape.options) {
+                shape.options.default = type
+                mapView.hideShape(areaId)
+                mapView.showShape(areaId, type)
+                window.setTimeout(() => mapView.resize(), 200)
+            }
+        }
+
+        onSubmitForm() {
+            const mapView = this.getMapView()
+            if (!mapView) return
+
+            const shapeData = mapView.getShapeData(),
+                modalForm = this.mapViewEl.closest('[data-control="area-form"]')
+
+            if (!shapeData || !modalForm) return
+
+            const setValue = (key, value) => {
+                const input = modalForm.querySelector('[data-shape-value="'+key+'"]')
+                if (input) input.value = value
+            }
+
+            Object.keys(shapeData).forEach((shapeId) => {
+                const {circle, polygon, vertices} = shapeData[shapeId],
+                    shapeEl = modalForm.querySelector('[data-map-shape]')
+
+                setValue('color', shapeEl ? getData(shapeEl, 'color') : '')
+                setValue('circle', JSON.stringify(circle))
+                setValue('polygon', polygon)
+                setValue('vertices', JSON.stringify(vertices))
+            })
         }
     }
-
-    // HELPER METHODS
-    // ============================
 
     MapArea.DEFAULTS = {
         alias: undefined,
@@ -207,32 +263,5 @@
         sortableContainer: '.field-maparea-items',
     }
 
-    // PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.mapArea
-
-    $.fn.mapArea = function (option) {
-        var args = arguments;
-
-        return this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.mapArea')
-            var options = $.extend({}, MapArea.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.mapArea', (data = new MapArea(this, options)))
-            if (typeof option == 'string') data[option].apply(data, args)
-        })
-    }
-
-    $.fn.mapArea.Constructor = MapArea
-
-    $.fn.mapArea.noConflict = function () {
-        $.fn.mapArea = old
-        return this
-    }
-
-    $(document).render(function () {
-        $('[data-control="map-area"]').mapArea();
-    })
-
-}(window.jQuery);
+    ti.widget('mapArea', MapArea, {selector: '[data-control="map-area"]'})
+})();

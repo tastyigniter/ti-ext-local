@@ -1,25 +1,46 @@
 /*
- * Review Charts plugin
+ * Review chart widget
  *
  * Data attributes:
- * - data-control="review-chart" - enables the plugin on an element
+ * - data-control="review-chart" - enables the widget on an element
+ * - data-data - Chart.js data object
  */
-+function ($) {
-    "use strict"
+;(function () {
+    "use strict";
 
-    // FIELD CHART CONTROL CLASS DEFINITION
-    // ============================
+    class ReviewChart {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
+            this.chartJs = null
 
-    var reviewChart = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.chartJs = null
+            this.initChartJs()
+        }
 
-        // Init
-        this.initChartJs();
+        initChartJs() {
+            const canvas = this.el.querySelector('canvas')
+            if (!canvas) return
+
+            this.chartJs = new Chart(canvas, this.options)
+            this.chartJs.resize()
+        }
+
+        dispose() {
+            if (this.chartJs) this.chartJs.destroy()
+            ti.widget.forget(this.el, 'reviewChart')
+
+            this.chartJs = null
+            this.el = null
+            this.options = null
+        }
+
+        // Kept for backwards compatibility
+        unbind() {
+            this.dispose()
+        }
     }
 
-    reviewChart.DEFAULTS = {
+    ReviewChart.DEFAULTS = {
         alias: undefined,
         responsive: true,
         type: 'bar',
@@ -32,58 +53,12 @@
             tooltips: {
                 callbacks: {
                     label: function (tooltipItem, data) {
-                        return data.labels[tooltipItem.index];
+                        return data.labels[tooltipItem.index]
                     },
                 },
             },
-        }
+        },
     }
 
-    reviewChart.prototype.initChartJs = function () {
-        this.chartJs = new Chart(this.$el.find('canvas'), this.options)
-        this.chartJs.resize()
-    }
-
-    reviewChart.prototype.unbind = function () {
-        this.$el.reviewChart('destroy')
-        this.$el.removeData('ti.reviewChart')
-        this.chartJs = null
-    }
-
-    // FIELD CHART CONTROL PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.reviewChart
-
-    $.fn.reviewChart = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.reviewChart')
-            var options = $.extend({}, reviewChart.DEFAULTS, $this.data(), typeof option === 'object' && option)
-            if (!data) $this.data('ti.reviewChart', (data = new reviewChart(this, options)))
-            if (typeof option === 'string') result = data[option].apply(data, args)
-            if (typeof result !== 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.reviewChart.Constructor = reviewChart
-
-    // FIELD CHART CONTROL NO CONFLICT
-    // =================
-
-    $.fn.reviewChart.noConflict = function () {
-        $.fn.reviewChart = old
-        return this
-    }
-
-    // FIELD CHART CONTROL DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="review-chart"]').reviewChart()
-    })
-
-}(window.jQuery)
+    ti.widget('reviewChart', ReviewChart, {selector: '[data-control="review-chart"]'})
+})();

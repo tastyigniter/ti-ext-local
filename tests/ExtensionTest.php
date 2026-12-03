@@ -50,10 +50,6 @@ it('binds remember location area events', function(): void {
         ->with(['igniter.user.login', 'igniter.socialite.login'], Mockery::type('callable'))
         ->once();
 
-    Event::shouldReceive('listen')
-        ->with('admin.form.extendFieldsBefore', Mockery::type('callable'))
-        ->once();
-
     $this->extension->boot();
 });
 

@@ -1,78 +1,162 @@
 /*
- * Star rating class
+ * Star rating form widget
+ *
+ * Renders clickable star icons into the element's .rating container and keeps the score
+ * in a hidden input named after the scoreName option (replaces the jQuery Raty plugin).
+ *
+ * Data attributes:
+ * - data-control="star-rating" - enables the widget on an element
+ * - data-score, data-score-name, data-hints, data-read-only
  */
-+function ($) {
+;(function () {
     "use strict";
 
-    if ($.ti === undefined) $.ti = {}
+    class StarRating {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
+            this.stars = []
 
-    if ($.ti.starRating === undefined)
-        $.ti.starRating = {}
+            this.init()
+        }
 
-    var StarRating = function (element, options) {
-        this.$el = $(element)
+        init() {
+            this.ratingElement = this.el.querySelector('.rating')
+            if (!this.ratingElement) return
 
-        this.options = options
+            this.score = this.normalizeScore(this.options.score)
+            this.readOnly = this.options.readOnly === true || this.options.readOnly === 'true'
 
-        this.init()
+            this.createStars()
+            this.createScoreField()
+            this.fill(this.score)
+
+            if (this.readOnly) {
+                this.lock()
+            } else {
+                this.ratingElement.style.cursor = 'pointer'
+                this.bind()
+            }
+        }
+
+        dispose() {
+            if (this.ratingElement) {
+                this.ratingElement.removeEventListener('mouseover', this.onMouseOver)
+                this.ratingElement.removeEventListener('mouseleave', this.onMouseLeave)
+                this.ratingElement.removeEventListener('click', this.onClick)
+            }
+            ti.widget.forget(this.el, 'starRating')
+
+            this.stars = []
+            this.ratingElement = null
+            this.el = null
+            this.options = null
+        }
+
+        normalizeScore(score) {
+            const value = parseInt(score, 10)
+            if (isNaN(value)) return 0
+
+            return Math.min(Math.max(value, 0), this.options.number)
+        }
+
+        getHint(score) {
+            if (!score) return this.options.noRatedMsg
+
+            const hint = (this.options.hints || [])[score-1]
+
+            return hint === '' ? '' : (hint || String(score))
+        }
+
+        createStars() {
+            this.ratingElement.innerHTML = ''
+
+            for (let i = 1; i <= this.options.number; i++) {
+                const star = document.createElement(this.options.starType)
+                star.dataset.alt = i
+                star.className = this.options.starOff
+                star.title = this.getHint(i)
+                this.ratingElement.append(star)
+                this.stars.push(star)
+
+                if (i < this.options.number) this.ratingElement.append(' ')
+            }
+        }
+
+        createScoreField() {
+            this.scoreField = document.createElement('input')
+            this.scoreField.type = 'hidden'
+            this.scoreField.name = this.options.scoreName
+            this.scoreField.value = this.score || ''
+            this.ratingElement.append(this.scoreField)
+        }
+
+        fill(score) {
+            this.stars.forEach((star, idx) => {
+                star.className = idx < score ? this.options.starOn : this.options.starOff
+            })
+        }
+
+        lock() {
+            const hint = this.getHint(this.score)
+
+            this.ratingElement.style.cursor = ''
+            this.ratingElement.title = hint
+            this.scoreField.readOnly = true
+            this.stars.forEach((star) => star.title = hint)
+        }
+
+        bind() {
+            const starFromEvent = (event) => {
+                const star = event.target.closest('[data-alt]')
+
+                return star && this.ratingElement.contains(star) ? parseInt(star.dataset.alt, 10) : null
+            }
+
+            this.onMouseOver = (event) => {
+                const score = starFromEvent(event)
+                if (score !== null) this.fill(score)
+            }
+
+            this.onMouseLeave = () => this.fill(this.score)
+
+            this.onClick = (event) => {
+                const score = starFromEvent(event)
+                if (score !== null) this.setScore(score)
+            }
+
+            this.ratingElement.addEventListener('mouseover', this.onMouseOver)
+            this.ratingElement.addEventListener('mouseleave', this.onMouseLeave)
+            this.ratingElement.addEventListener('click', this.onClick)
+        }
+
+        // PUBLIC API
+        // ============================
+
+        setScore(score) {
+            this.score = this.normalizeScore(score)
+            this.scoreField.value = this.score || ''
+            this.fill(this.score)
+
+            this.scoreField.dispatchEvent(new Event('change', {bubbles: true}))
+        }
+
+        getScore() {
+            return this.score
+        }
     }
-
-    StarRating.prototype.constructor = StarRating
-
-    StarRating.prototype.init = function () {
-        this.$ratingElement = this.$el.find('.rating')
-
-        this.$ratingElement.raty(this.options)
-    }
-
-    // MEDIA MANAGER PLUGIN DEFINITION
-    // ============================
 
     StarRating.DEFAULTS = {
         score: null,
         scoreName: null,
         readOnly: false,
         hints: [],
+        number: 5,
+        noRatedMsg: 'Not rated yet!',
         starOff: 'far fa-star',
         starOn: 'fas fa-star',
-        cancel: false,
-        half: false,
-        starType: 'i'
+        starType: 'i',
     }
 
-    var old = $.fn.starRating
-
-    $.fn.starRating = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1),
-            result = undefined
-
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.starRating')
-            var options = $.extend({}, StarRating.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.starRating', (data = new StarRating(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.starRating.Constructor = StarRating
-
-    // MEDIA MANAGER NO CONFLICT
-    // =================
-
-    $.fn.starRating.noConflict = function () {
-        $.fn.starRating = old
-        return this
-    }
-
-    // MEDIA MANAGER DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="star-rating"]').starRating()
-    })
-
-}(window.jQuery);
+    ti.widget('starRating', StarRating, {selector: '[data-control="star-rating"]'})
+})();
