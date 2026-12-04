@@ -45,7 +45,11 @@
                 this.ratingElement.removeEventListener('mouseleave', this.onMouseLeave)
                 this.ratingElement.removeEventListener('click', this.onClick)
             }
-            ti.widget.forget(this.el, 'starRating')
+            if (window.ti && ti.widget) {
+                ti.widget.forget(this.el, 'starRating')
+            } else {
+                initialized.delete(this.el)
+            }
 
             this.stars = []
             this.ratingElement = null
@@ -158,5 +162,52 @@
         starType: 'i',
     }
 
-    ti.widget('starRating', StarRating, {selector: '[data-control="star-rating"]'})
+    const SELECTOR = '[data-control="star-rating"]'
+
+    // Admin: register with the ti widget registry
+    if (window.ti && ti.widget) {
+        ti.widget('starRating', StarRating, {selector: SELECTOR})
+        return
+    }
+
+    // Frontend (no window.ti, e.g. themes without jQuery): initialise each element once
+    const initialized = new WeakSet()
+
+    const parseDataValue = (value) => {
+        if (value === 'true') return true
+        if (value === 'false') return false
+        if (value === 'null') return null
+        if (value === +value+'') return +value
+        if (/^(?:\{[\w\W]*\}|\[[\w\W]*\])$/.test(value)) {
+            try {
+                return JSON.parse(value)
+            } catch (e) {
+            }
+        }
+
+        return value
+    }
+
+    const initAll = () => {
+        document.querySelectorAll(SELECTOR).forEach((el) => {
+            if (initialized.has(el)) return
+            initialized.add(el)
+
+            const options = Object.assign({}, StarRating.DEFAULTS)
+            Object.keys(el.dataset).forEach((key) => options[key] = parseDataValue(el.dataset[key]))
+
+            el.starRating = new StarRating(el, options)
+        })
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll)
+    } else {
+        initAll()
+    }
+
+    // Re-scan after Livewire updates: the orange theme dispatches "render" on document after
+    // livewire:init and every Livewire response; livewire:navigated covers wire:navigate page swaps
+    document.addEventListener('render', initAll)
+    document.addEventListener('livewire:navigated', initAll)
 })();
