@@ -103,7 +103,7 @@ it('throws exception when neither order nor reservation object is provided in pa
     $reviewCount = new ReviewCount;
     $params = [];
 
-    expect(fn() => $reviewCount->isTrue($params))->toThrow(AutomationException::class);
+    expect(fn(): bool => $reviewCount->isTrue($params))->toThrow(AutomationException::class);
 });
 
 it('works with order and reservation events', function(): void {
