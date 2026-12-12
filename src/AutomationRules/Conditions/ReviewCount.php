@@ -62,10 +62,9 @@ class ReviewCount extends BaseModelAttributesCondition
     /**
      * Checks whether the condition is TRUE for specified parameters
      * @param array $params Specifies a list of parameters as an associative array.
-     * @return bool
      */
     #[Override]
-    public function isTrue(&$params)
+    public function isTrue(&$params): bool
     {
         if (!$orderOrReservation = array_get($params, 'order', array_get($params, 'reservation'))) {
             throw new AutomationException('Error evaluating the review count condition: the order/reservation object is not found in the condition parameters.');
