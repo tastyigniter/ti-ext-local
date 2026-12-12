@@ -26,12 +26,23 @@ class ReviewCount extends BaseModelAttributesCondition
         ];
     }
 
+    /**
+     * Event groups this condition works with, used to filter the automation editor.
+     * @return array<int, string>
+     */
+    public function eventGroups(): array
+    {
+        return ['order', 'reservation'];
+    }
+
     #[Override]
     public function defineModelAttributes(): array
     {
         return [
             'review_count' => [
                 'label' => 'Number of reviews',
+                'type' => 'number',
+                'operators' => ['is', 'is_not', 'greater', 'less', 'equals_or_greater', 'equals_or_less'],
             ],
         ];
     }
@@ -51,10 +62,9 @@ class ReviewCount extends BaseModelAttributesCondition
     /**
      * Checks whether the condition is TRUE for specified parameters
      * @param array $params Specifies a list of parameters as an associative array.
-     * @return bool
      */
     #[Override]
-    public function isTrue(&$params)
+    public function isTrue(&$params): bool
     {
         if (!$orderOrReservation = array_get($params, 'order', array_get($params, 'reservation'))) {
             throw new AutomationException('Error evaluating the review count condition: the order/reservation object is not found in the condition parameters.');

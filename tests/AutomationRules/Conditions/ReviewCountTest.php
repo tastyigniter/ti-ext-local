@@ -22,6 +22,10 @@ it('returns correct condition details', function(): void {
     ]);
 });
 
+it('works with order and reservation events only', function(): void {
+    expect((new ReviewCount)->eventGroups())->toBe(['order', 'reservation']);
+});
+
 it('defines model attributes correctly', function(): void {
     $reviewCount = new ReviewCount;
 
@@ -99,5 +103,9 @@ it('throws exception when neither order nor reservation object is provided in pa
     $reviewCount = new ReviewCount;
     $params = [];
 
-    expect(fn() => $reviewCount->isTrue($params))->toThrow(AutomationException::class);
+    expect(fn(): bool => $reviewCount->isTrue($params))->toThrow(AutomationException::class);
+});
+
+it('works with order and reservation events', function(): void {
+    expect((new ReviewCount)->eventGroups())->toBe(['order', 'reservation']);
 });
