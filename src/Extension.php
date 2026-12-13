@@ -27,7 +27,6 @@ use Igniter\Local\FormWidgets\ScheduleEditor;
 use Igniter\Local\FormWidgets\SettingsEditor;
 use Igniter\Local\FormWidgets\StarRating;
 use Igniter\Local\Http\Middleware\CheckLocation;
-use Igniter\Local\Http\Requests\LocationRequest;
 use Igniter\Local\MainMenuWidgets\LocationPicker;
 use Igniter\Local\Models\Actions\ReviewAction;
 use Igniter\Local\Models\Location as LocationModel;
@@ -379,11 +378,7 @@ class Extension extends BaseExtension
                 $manager->registerMainItems([
                     MainMenuItem::widget('locations', LocationPicker::class)
                         ->priority(0)
-                        ->permission('Admin.Locations')
-                        ->mergeConfig([
-                            'form' => 'igniter.local::/models/location',
-                            'request' => LocationRequest::class,
-                        ]),
+                        ->permission('Admin.Locations'),
                 ]);
             });
         }
