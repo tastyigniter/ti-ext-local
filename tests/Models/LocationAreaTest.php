@@ -240,3 +240,9 @@ it('configures location area model correctly', function(): void {
             '#F16745', '#FFC65D',
         ]);
 });
+
+it('labels the charge conditions in words', function(): void {
+    expect(lang('igniter.local::default.text_all_orders'))->toBe('All orders')
+        ->and(lang('igniter.local::default.text_below_order_total'))->toBe('Below order total')
+        ->and(lang('igniter.local::default.text_above_order_total'))->toBe('Above order total');
+});

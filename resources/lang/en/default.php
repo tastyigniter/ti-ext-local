@@ -144,9 +144,9 @@ return [
     'text_delivery_area' => 'Delivery Areas',
     'text_add_new_area' => 'Add new area',
     'text_edit_area' => 'Delivery Area',
-    'text_all_orders' => 'all',
-    'text_above_order_total' => 'above',
-    'text_below_order_total' => 'below',
+    'text_all_orders' => 'All orders',
+    'text_above_order_total' => 'Above order total',
+    'text_below_order_total' => 'Below order total',
     'text_asap_only' => 'ASAP only',
     'text_later_only' => 'Later only',
 
