@@ -31,6 +31,11 @@ class CheckLocation
 
         $locationParam = $request->route()->parameter('location');
         if ($locationParam && $locationParam !== $location->permalink_slug) {
+            // The lookup leaves disabled locations out, so a disabled one looks like an unknown slug: say why
+            if ($location->newQuery()->where('permalink_slug', $locationParam)->where('location_status', 0)->exists()) {
+                flash()->error(lang('igniter.local::default.alert_location_required'));
+            }
+
             return redirect()->to(page_url('home'));
         }
 

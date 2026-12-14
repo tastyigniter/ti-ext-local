@@ -53,6 +53,21 @@ it('redirects when location route parameter does not match current location slug
         ->assertRedirect(page_url('home'));
 });
 
+it('says why when the location in the url is disabled', function(int $status, bool $flashed): void {
+    Route::get('test-route/{location}', fn(): string => 'ok')->middleware(CheckLocation::class);
+
+    $location = LocationModel::factory()->create(['permalink_slug' => 'test-location']);
+    LocationModel::factory()->create(['permalink_slug' => 'other-location', 'location_status' => $status]);
+    Location::shouldReceive('currentOrDefault')->andReturn($location);
+
+    $this->get('test-route/other-location')->assertRedirect(page_url('home'));
+
+    expect(flash()->messages()->isNotEmpty())->toBe($flashed);
+})->with([
+    'disabled' => [0, true],
+    'enabled elsewhere' => [1, false],
+]);
+
 it('redirects when location is disabled and admin does not have permission', function(): void {
     Route::get('test-route/{location}', fn(): string => 'ok')->middleware(CheckLocation::class);
 
