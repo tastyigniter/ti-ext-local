@@ -237,6 +237,8 @@ return [
         'alert_review_success' => 'Review sent successfully, it will be visible once approved.',
         'alert_review_duplicate' => 'Sorry. Either you\'ve already left a review for this order, or an error has occurred.',
         'alert_review_status_history' => 'Review can not be added because order/reservation is not completed',
+        'alert_expired_login' => 'Your session has expired. Please sign in again to leave a review.',
+        'alert_review_not_found' => 'The order or reservation you are reviewing could not be found.',
     ],
 
     'reviews' => [

@@ -227,3 +227,10 @@ it('registers locations picker admin menus when running in admin', function(): v
 
     expect($menuItems['locations'])->not->toBeNull();
 });
+
+it('has the review messages the review forms use', function(string $key): void {
+    expect(lang($key))->not->toBe($key);
+})->with([
+    'igniter.local::default.review.alert_expired_login',
+    'igniter.local::default.review.alert_review_not_found',
+]);
