@@ -15,7 +15,7 @@ it('loads reviews settings page', function(): void {
 
 it('validates the review hints', function(string $hint, bool $passes): void {
     $config = require __DIR__.'/../../../resources/models/reviewsettings.php';
-    $rules = collect($config['form']['rules'])->mapWithKeys(fn(array $rule) => [$rule[0] => $rule[2]])->all();
+    $rules = collect($config['form']['rules'])->mapWithKeys(fn(array $rule): array => [$rule[0] => $rule[2]])->all();
 
     $validator = validator([
         'allow_reviews' => 1,

@@ -91,12 +91,6 @@ parameters:
 			path: src/Http/Controllers/Locations.php
 
 		-
-			message: '#^Access to an undefined property Igniter\\Admin\\Classes\\BaseWidget\:\:\$previewMode\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/MainMenuWidgets/LocationPicker.php
-
-		-
 			message: '#^Access to an undefined property Igniter\\Local\\Models\\Location\:\:\$country\.$#'
 			identifier: property.notFound
 			count: 1
