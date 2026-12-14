@@ -62,11 +62,27 @@ it('redirects when location is disabled and admin does not have permission', fun
     ]);
 
     Location::shouldReceive('currentOrDefault')->andReturn($location);
-    AdminAuth::shouldReceive('getUser->hasPermission')->andReturn(false);
+    AdminAuth::shouldReceive('user->hasPermission')->andReturn(false);
 
     $this->get('test-route/test-location')
         ->assertStatus(302)
         ->assertRedirect(page_url('home'));
+});
+
+it('lets staff who manage locations open a disabled location', function(): void {
+    Route::get('test-route/{location}', fn(): string => 'ok')->middleware(CheckLocation::class);
+
+    $location = LocationModel::factory()->create([
+        'permalink_slug' => 'test-location',
+        'location_status' => 0,
+    ]);
+    Location::shouldReceive('currentOrDefault')->andReturn($location);
+
+    // Signed in through the session only, as on a storefront page
+    $user = User::factory()->superUser()->create();
+    $this->withSession([AdminAuth::getName() => $user->getKey()]);
+
+    $this->get('test-route/test-location')->assertOk();
 });
 
 it('checks admin location correctly', function(): void {

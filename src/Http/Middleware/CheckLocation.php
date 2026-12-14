@@ -34,7 +34,8 @@ class CheckLocation
             return redirect()->to(page_url('home'));
         }
 
-        if ($locationParam && !$location->isEnabled() && !AdminAuth::getUser()?->hasPermission('Admin.Locations')) {
+        // AdminAuth::user() reads the session; getUser() is only set once something has resolved it
+        if ($locationParam && !$location->isEnabled() && !AdminAuth::user()?->hasPermission('Admin.Locations')) {
             flash()->error(lang('igniter.local::default.alert_location_required'));
 
             return redirect()->to(page_url('home'));

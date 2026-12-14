@@ -176,7 +176,7 @@ class Location
 
     public function extendLocationQuery(Builder $query): void
     {
-        if (!optional(AdminAuth::getUser())->hasPermission('Admin.Locations')) {
+        if (!AdminAuth::user()?->hasPermission('Admin.Locations')) {
             $query->IsEnabled();
         }
     }
