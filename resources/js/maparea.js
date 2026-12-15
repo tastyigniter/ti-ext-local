@@ -90,17 +90,24 @@
             $selectedArea = $button.closest('[data-control="area"]'),
             areaId = $selectedArea.data('areaId')
 
-        if (confirmMsg.length && !confirm(confirmMsg))
-            return
+        var removeArea = $.proxy(function () {
+            $.ti.loadingIndicator.show()
+            $.request(this.options.removeHandler, {
+                data: {areaId: areaId},
+            }).done(function () {
+                $selectedArea.remove()
+            }).always(function () {
+                $.ti.loadingIndicator.hide()
+            });
+        }, this)
 
-        $.ti.loadingIndicator.show()
-        $.request(this.options.removeHandler, {
-            data: {areaId: areaId},
-        }).done(function () {
-            $selectedArea.remove()
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        });
+        if (confirmMsg && confirmMsg.length) {
+            $.ti.flashMessage.confirm(confirmMsg, removeArea)
+
+            return
+        }
+
+        removeArea()
     }
 
     MapArea.prototype.onSortEnd = function (event) {
