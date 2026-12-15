@@ -33,6 +33,18 @@ it('prepares variables correctly', function(): void {
         ->toHaveKey('isSingleMode');
 });
 
+it('renders all locations for a super user', function(): void {
+    $user = User::factory()->superUser()->create();
+    $this->controller->setUser($user);
+    $this->actingAs($user, 'igniter-admin');
+
+    $html = $this->locationPickerWidget->render();
+
+    expect($html)->toContain('data-control="location-picker"')
+        ->and($this->locationPickerWidget->vars['locations']->pluck('location_id')->all())
+        ->toContain($this->location->getKey());
+});
+
 it('chooses location correctly', function(): void {
     $user = User::factory()->superUser()->create();
     $this->controller->setUser($user);
