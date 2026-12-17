@@ -6,16 +6,12 @@ namespace Igniter\Local\Models;
 
 use Igniter\Flame\Database\Model;
 use Igniter\System\Classes\ExtensionManager;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Override;
 
+#[WithoutTimestamps]
 class LocationSettings extends Model
 {
-    public $timestamps = false;
-
-    protected $casts = [
-        'data' => 'array',
-    ];
-
     public $relation = [
         'belongsTo' => [
             'location' => [Location::class],
@@ -177,5 +173,12 @@ class LocationSettings extends Model
     public static function registerCallback(callable $callback): void
     {
         self::$callbacks[] = $callback;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'data' => 'array',
+        ];
     }
 }

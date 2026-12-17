@@ -16,15 +16,15 @@ class ReviewFactory extends Factory
     public function definition(): array
     {
         return [
-            'location_id' => $this->faker->numberBetween(1, 200),
-            'customer_id' => $this->faker->numberBetween(1, 200),
-            'reviewable_id' => $this->faker->numberBetween(1, 200),
+            'location_id' => fake()->numberBetween(1, 200),
+            'customer_id' => fake()->numberBetween(1, 200),
+            'reviewable_id' => fake()->numberBetween(1, 200),
             'reviewable_type' => 'orders',
-            'author' => $this->faker->name,
-            'quality' => $this->faker->numberBetween(0, 6),
-            'delivery' => $this->faker->numberBetween(0, 6),
-            'service' => $this->faker->numberBetween(0, 6),
-            'review_text' => $this->faker->text(),
+            'author' => fake()->name,
+            'quality' => fake()->numberBetween(0, 6),
+            'delivery' => fake()->numberBetween(0, 6),
+            'service' => fake()->numberBetween(0, 6),
+            'review_text' => fake()->text(),
             'review_status' => 1,
         ];
     }

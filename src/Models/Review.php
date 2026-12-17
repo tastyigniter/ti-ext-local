@@ -13,6 +13,8 @@ use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Reservation\Models\Reservation;
 use Igniter\System\Models\Concerns\Switchable;
 use Igniter\User\Models\Customer;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -40,6 +42,8 @@ use Illuminate\Support\Facades\DB;
  *
  * @mixin Model
  */
+#[Unguarded]
+#[Table(name: 'igniter_reviews', key: 'review_id')]
 class Review extends Model
 {
     use HasFactory;
@@ -48,29 +52,7 @@ class Review extends Model
 
     public const SWITCHABLE_COLUMN = 'review_status';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'igniter_reviews';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'review_id';
-
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'customer_id' => 'integer',
-        'reviewable_id' => 'integer',
-        'location_id' => 'integer',
-        'quality' => 'integer',
-        'service' => 'integer',
-        'delivery' => 'integer',
-        'review_status' => 'boolean',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -264,5 +246,18 @@ class Review extends Model
         }
 
         return $totalReviews > 0 ? ($totalWeight / $totalReviews) : 0;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'customer_id' => 'integer',
+            'reviewable_id' => 'integer',
+            'location_id' => 'integer',
+            'quality' => 'integer',
+            'service' => 'integer',
+            'delivery' => 'integer',
+            'review_status' => 'boolean',
+        ];
     }
 }
