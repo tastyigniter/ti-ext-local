@@ -373,14 +373,14 @@ class Extension extends BaseExtension
 
     protected function registerLocationsMainMenuItems()
     {
-        if (Igniter::runningInAdmin()) {
-            AdminMenu::registerCallback(function(Navigation $manager): void {
-                $manager->registerMainItems([
-                    MainMenuItem::widget('locations', LocationPicker::class)
-                        ->priority(0)
-                        ->permission('Admin.Locations'),
-                ]);
-            });
-        }
+        // Registered for every request: long-running workers boot once, without
+        // knowing whether later requests are for the admin area.
+        AdminMenu::registerCallback(function(Navigation $manager): void {
+            $manager->registerMainItems([
+                MainMenuItem::widget('locations', LocationPicker::class)
+                    ->priority(0)
+                    ->permission('Admin.Locations'),
+            ]);
+        });
     }
 }
