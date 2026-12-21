@@ -8,7 +8,9 @@ use Igniter\Admin\Classes\MainMenuItem;
 use Igniter\Admin\Classes\Navigation;
 use Igniter\Admin\DashboardWidgets\Charts;
 use Igniter\Admin\Facades\AdminMenu;
+use Igniter\Admin\Widgets\Filter;
 use Igniter\Admin\Widgets\Form;
+use Igniter\Admin\Widgets\Lists;
 use Igniter\Automation\AutomationRules\Actions\SendMailTemplate;
 use Igniter\Automation\AutomationRules\Events\OrderSchedule;
 use Igniter\Cart\AutomationRules\Conditions\OrderAttribute;
@@ -26,6 +28,7 @@ use Igniter\Local\FormWidgets\MapView;
 use Igniter\Local\FormWidgets\ScheduleEditor;
 use Igniter\Local\FormWidgets\SettingsEditor;
 use Igniter\Local\FormWidgets\StarRating;
+use Igniter\Local\Http\Actions\LocationAwareController;
 use Igniter\Local\Http\Middleware\CheckLocation;
 use Igniter\Local\MainMenuWidgets\LocationPicker;
 use Igniter\Local\Models\Actions\ReviewAction;
@@ -90,6 +93,7 @@ class Extension extends BaseExtension
         $this->addReviewsRelationship();
         $this->addAssetsToReviewsSettingsPage();
         $this->extendDashboardChartsDatasets();
+        $this->bindLocationScopeToListWidgets();
 
         User::extend(function($model): void {
             $model->addDynamicMethod('getAvailableLocations', function() use ($model) {
@@ -113,6 +117,21 @@ class Extension extends BaseExtension
         Reservation::implement(ReviewAction::class);
 
         $this->registerLocationsMainMenuItems();
+    }
+
+    /**
+     * Give list and filter widgets made by a location-aware controller the location scope. Registered
+     * once, at boot: the controller's LocationAwareController binds the scope to each widget it is given.
+     */
+    protected function bindLocationScopeToListWidgets(): void
+    {
+        Lists::extend(function(Lists $widget): void {
+            $widget->getController()->getClassExtension(LocationAwareController::class)?->locationBindListWidget($widget);
+        });
+
+        Filter::extend(function(Filter $widget): void {
+            $widget->getController()->getClassExtension(LocationAwareController::class)?->locationBindFilterWidget($widget);
+        });
     }
 
     public function registerAutomationRules(): array
