@@ -15,6 +15,7 @@ use Igniter\Reservation\Models\Reservation;
 use Igniter\System\Models\Concerns\Switchable;
 use Igniter\User\Models\Customer;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
 
 it('creates a review for a completed sale', function(): void {
     ReviewSettings::set('approve_reviews', false);
@@ -166,6 +167,20 @@ it('calculates correct score for location', function(): void {
     expect($result)->toBe(Review::calculateScoreForLocation($location))
         ->and($result)->toBeNumeric()
         ->and($result)->toBeGreaterThan(0);
+});
+
+it('counts the location score again on the next request', function(): void {
+    $location = Location::factory()->create();
+    Review::factory()->create(['location_id' => $location->getKey(), 'quality' => 5, 'delivery' => 5, 'service' => 5]);
+
+    expect(Review::getScoreForLocation($location->getKey()))->toEqual(5);
+
+    Review::factory()->create(['location_id' => $location->getKey(), 'quality' => 1, 'delivery' => 1, 'service' => 1]);
+
+    // A long-running worker such as Octane serves the next request from the same process.
+    app()->instance('request', Request::create('/'));
+
+    expect(Review::getScoreForLocation($location->getKey()))->toEqual(3);
 });
 
 it('configures review model correctly', function(): void {

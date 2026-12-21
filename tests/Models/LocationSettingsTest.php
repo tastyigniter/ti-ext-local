@@ -6,6 +6,7 @@ namespace Igniter\Local\Tests\Models;
 
 use Igniter\Local\Models\Location;
 use Igniter\Local\Models\LocationSettings;
+use Illuminate\Http\Request;
 
 beforeEach(function(): void {
     LocationSettings::clearInternalCache();
@@ -231,4 +232,23 @@ it('returns empty collection when scopeApplyItem filters with non-existent item'
     $result = LocationSettings::applyItem('non_existent_item')->get();
 
     expect($result)->toHaveCount(0);
+});
+
+it('loads the settings record again on the next request', function(): void {
+    $location = Location::factory()->create();
+    $location->settings()->create(['item' => 'test_code', 'data' => ['enabled' => false]]);
+
+    $instance = LocationSettings::instance($location, 'test_code');
+    expect(LocationSettings::instance($location, 'test_code'))->toBe($instance);
+
+    // Another worker saves a newer value.
+    LocationSettings::query()->where('location_id', $location->getKey())->where('item', 'test_code')
+        ->update(['data' => json_encode(['enabled' => true])]);
+
+    // A long-running worker such as Octane serves the next request from the same process.
+    app()->instance('request', Request::create('/'));
+
+    $next = LocationSettings::instance($location, 'test_code');
+    expect($next)->not->toBe($instance)
+        ->and($next->data)->toBe(['enabled' => true]);
 });
