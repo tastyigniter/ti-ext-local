@@ -19,6 +19,7 @@ use Igniter\Local\Models\Location as LocationModel;
 use Igniter\Local\Models\LocationArea;
 use Igniter\User\Facades\AdminAuth;
 use Igniter\User\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function(): void {
@@ -498,6 +499,34 @@ it('returns working schedule', function(): void {
 
     // Call again to test cache
     $this->location->workingSchedule('delivery');
+});
+
+it('builds the working schedule again on the next request', function(): void {
+    $this->location->setModel(LocationModel::factory()->create());
+
+    $schedule = $this->location->workingSchedule('delivery');
+    expect($this->location->workingSchedule('delivery'))->toBe($schedule);
+
+    // A long-running worker such as Octane serves the next request from the same process.
+    app()->instance('request', Request::create('/'));
+
+    expect($this->location->workingSchedule('delivery'))->not->toBe($schedule);
+});
+
+it('keeps working schedules apart by location and number of days', function(): void {
+    $first = LocationModel::factory()->create();
+    $second = LocationModel::factory()->create();
+
+    $this->location->setModel($first);
+    $firstSchedule = $this->location->workingSchedule('delivery', 3);
+    $longerSchedule = $this->location->workingSchedule('delivery', 10);
+
+    $this->location->setModel($second);
+    $secondSchedule = $this->location->workingSchedule('delivery', 3);
+
+    expect($longerSchedule)->not->toBe($firstSchedule)
+        ->and($secondSchedule)->not->toBe($firstSchedule)
+        ->and($secondSchedule->getPeriods())->toBeArray();
 });
 
 it('updates nearby area correctly', function(): void {
