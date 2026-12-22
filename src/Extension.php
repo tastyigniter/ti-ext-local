@@ -68,13 +68,15 @@ class Extension extends BaseExtension
     public array $singletons = [
         OrderTypes::class,
         FeaturedLocations::class,
-        'location' => Location::class,
     ];
 
     #[Override]
     public function register(): void
     {
         parent::register();
+
+        // Scoped: the current location is chosen per request (see TI-07).
+        $this->app->scoped('location', Location::class);
 
         $this->callAfterResolving('location', function(Location $location): void {
             $location->setSessionKey(Igniter::runningInAdmin() ? 'admin_location' : 'location');
