@@ -15,9 +15,10 @@ use Override;
 class StarRating extends BaseFormWidget
 {
     /**
-     * @var array Default available hints
+     * @var array Available hints: from the field config, else the review settings. Kept on the
+     * widget, not the class, so a long-running worker shows the current settings and language.
      */
-    public static $hints = [];
+    public array $hints = [];
 
     protected string $defaultAlias = 'starrating';
 
@@ -28,8 +29,8 @@ class StarRating extends BaseFormWidget
             'hints',
         ]);
 
-        if (!self::$hints) {
-            self::$hints = (new Review)->getRatingOptions();
+        if (!$this->hints) {
+            $this->hints = (new Review)->getRatingOptions();
         }
     }
 
@@ -49,7 +50,7 @@ class StarRating extends BaseFormWidget
         $this->vars['field'] = $this->formField;
         $this->vars['name'] = $this->formField->getName();
         $this->vars['value'] = $value = $this->getLoadValue();
-        $this->vars['hints'] = array_values(self::$hints);
+        $this->vars['hints'] = array_values($this->hints);
     }
 
     #[Override]

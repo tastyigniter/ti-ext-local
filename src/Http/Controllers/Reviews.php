@@ -59,8 +59,6 @@ class Reviews extends AdminController
 
     protected null|string|array $requiredPermissions = 'Admin.Reviews';
 
-    protected static $reviewHints;
-
     public function __construct()
     {
         parent::__construct();
@@ -81,12 +79,13 @@ class Reviews extends AdminController
 
     public function makeAverageRatingDataset(string $ratingType, $records)
     {
-        self::$reviewHints ??= (new Review)->getRatingOptions();
+        // Read on each call: a long-running worker keeps static values across requests.
+        $reviewHints = (new Review)->getRatingOptions();
 
         $pieColors = ['', '#e74c3c', '#f1c40f', '#9b59b6', '#64B5F6', '#1abc9c'];
 
         $chartData = [
-            'labels' => array_values(self::$reviewHints),
+            'labels' => array_values($reviewHints),
             'datasets' => [],
         ];
 
