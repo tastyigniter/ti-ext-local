@@ -8,6 +8,8 @@ use Carbon\Carbon;
 use Igniter\Flame\Database\Model;
 use Igniter\Local\Contracts\WorkingHourInterface;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Override;
 use stdClass;
 
@@ -26,6 +28,8 @@ use stdClass;
  * @property-read mixed $open
  * @mixin Model
  */
+#[Appends(['day', 'open', 'close'])]
+#[Table(name: 'working_hours')]
 class WorkingHour extends Model implements WorkingHourInterface
 {
     use Switchable;
@@ -36,11 +40,6 @@ class WorkingHour extends Model implements WorkingHourInterface
 
     const OPENING = 'opening';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'working_hours';
-
     protected $timeFormat = 'H:i';
 
     public $relation = [
@@ -49,17 +48,9 @@ class WorkingHour extends Model implements WorkingHourInterface
         ],
     ];
 
-    protected $appends = ['day', 'open', 'close'];
-
     public $attributes = [
         'opening_time' => '00:00',
         'closing_time' => '23:59',
-    ];
-
-    protected $casts = [
-        'weekday' => 'integer',
-        'opening_time' => 'time',
-        'closing_time' => 'time',
     ];
 
     public static $weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -150,5 +141,14 @@ class WorkingHour extends Model implements WorkingHourInterface
     public function getWeekDate(): Carbon
     {
         return new Carbon($this->day);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'weekday' => 'integer',
+            'opening_time' => 'time',
+            'closing_time' => 'time',
+        ];
     }
 }

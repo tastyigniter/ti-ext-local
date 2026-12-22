@@ -20,6 +20,7 @@ use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\HasCountry;
 use Igniter\System\Models\Concerns\Switchable;
 use Igniter\System\Models\Country;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Override;
@@ -61,6 +62,7 @@ use Override;
  * @method static Builder|Location selectDistance()
  * @mixin Model
  */
+#[Table(name: 'locations', key: 'location_id')]
 class Location extends Model implements LocationInterface
 {
     use Defaultable;
@@ -92,27 +94,7 @@ class Location extends Model implements LocationInterface
 
     public const string LOCATION_CONTEXT_MULTIPLE = 'multiple';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'locations';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'location_id';
-
     public $timestamps = true;
-
-    protected $casts = [
-        'location_country_id' => 'integer',
-        'location_status' => 'boolean',
-        'is_featured' => 'boolean',
-        'featured_from' => 'date',
-        'featured_until' => 'date',
-        'location_lat' => 'double',
-        'location_lng' => 'double',
-    ];
 
     public $relation = [
         'hasMany' => [
@@ -194,5 +176,18 @@ class Location extends Model implements LocationInterface
     public function getMorphClass(): string
     {
         return 'locations';
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'location_country_id' => 'integer',
+            'location_status' => 'boolean',
+            'is_featured' => 'boolean',
+            'featured_from' => 'date',
+            'featured_until' => 'date',
+            'location_lat' => 'double',
+            'location_lng' => 'double',
+        ];
     }
 }

@@ -15,6 +15,9 @@ use Igniter\Flame\Geolite\Facades\Geocoder;
 use Igniter\Flame\Geolite\Facades\Geolite;
 use Igniter\Local\Contracts\AreaInterface;
 use Igniter\System\Models\Concerns\Defaultable;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Override;
 
@@ -36,6 +39,9 @@ use Override;
  * @method null|Location location()
  * @mixin Model
  */
+#[Appends(['vertices', 'circle'])]
+#[Fillable(['area_id', 'type', 'name', 'boundaries', 'conditions', 'priority'])]
+#[Table(name: 'location_areas', key: 'area_id')]
 class LocationArea extends Model implements AreaInterface
 {
     use Defaultable;
@@ -52,25 +58,11 @@ class LocationArea extends Model implements AreaInterface
 
     public const string SORT_ORDER = 'priority';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'location_areas';
-
-    protected $primaryKey = 'area_id';
-
     public $relation = [
         'belongsTo' => [
             'location' => [Location::class],
         ],
     ];
-
-    protected $casts = [
-        'boundaries' => 'array',
-        'conditions' => 'array',
-    ];
-
-    protected $appends = ['vertices', 'circle'];
 
     public static $areaColors = [
         '#F16745', '#FFC65D', '#7BC8A4', '#4CC3D9', '#93648D', '#404040',
@@ -78,8 +70,6 @@ class LocationArea extends Model implements AreaInterface
         '#F16745', '#FFC65D', '#7BC8A4', '#4CC3D9', '#93648D', '#404040',
         '#F16745', '#FFC65D',
     ];
-
-    protected $fillable = ['area_id', 'type', 'name', 'boundaries', 'conditions', 'priority'];
 
     public $boundary;
 
@@ -200,5 +190,13 @@ class LocationArea extends Model implements AreaInterface
         $groupedComponents = collect($components)->groupBy('type')->all();
 
         return Geolite::addressMatch($groupedComponents)->matches($position);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'boundaries' => 'array',
+            'conditions' => 'array',
+        ];
     }
 }

@@ -40,7 +40,7 @@
                     role="button"
                     @unless($this->previewMode)
                         data-control="remove-area"
-                    data-confirm-message="@lang('igniter::admin.alert_warning_confirm')"
+                    data-confirm-message="{{ __('igniter::admin.alert_warning_confirm') }}"
                     @endunless
                 ><i class="fa fa-trash-alt"></i></a>
             </div>

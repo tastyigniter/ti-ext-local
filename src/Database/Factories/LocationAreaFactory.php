@@ -16,27 +16,27 @@ class LocationAreaFactory extends Factory
     public function definition(): array
     {
         $data = [
-            'name' => $this->faker->sentence(2),
-            'type' => $this->faker->randomElement(['address', 'circle', 'polygon']),
-            'color' => $this->faker->hexColor(),
-            'is_default' => $this->faker->boolean(),
+            'name' => fake()->sentence(2),
+            'type' => fake()->randomElement(['address', 'circle', 'polygon']),
+            'color' => fake()->hexColor(),
+            'is_default' => fake()->boolean(),
         ];
         if($data['type'] !== 'address') {
             $data['boundaries'] = [
                 'circle' => json_encode([
-                    'lat' => $this->faker->latitude(),
-                    'lng' => $this->faker->longitude(),
-                    'radius' => $this->faker->numberBetween(1, 100),
+                    'lat' => fake()->latitude(),
+                    'lng' => fake()->longitude(),
+                    'radius' => fake()->numberBetween(1, 100),
                 ]),
                 'polygon' => '}a}~HpewHhf@??l_Aif@?',
                 'vertices' => json_encode([
                     [
-                        'lat' => $this->faker->latitude(),
-                        'lng' => $this->faker->longitude(),
+                        'lat' => fake()->latitude(),
+                        'lng' => fake()->longitude(),
                     ],
                     [
-                        'lat' => $this->faker->latitude(),
-                        'lng' => $this->faker->longitude(),
+                        'lat' => fake()->latitude(),
+                        'lng' => fake()->longitude(),
                     ],
                 ]),
             ];
