@@ -67,11 +67,11 @@ class ScheduleEditor extends BaseFormWidget
     #[Override]
     public function loadAssets(): void
     {
-        $this->addJs('vendor/timesheet/timesheet.js', 'timesheet-js');
+        $this->addJs('timesheet.js', 'timesheet-js');
         $this->addJs('formwidgets/recordeditor.modal.js', 'recordeditor-modal-js');
         $this->addJs('scheduleeditor.js', 'scheduleeditor-js');
 
-        $this->addCss('vendor/timesheet/timesheet.css', 'timesheet-css');
+        $this->addCss('timesheet.css', 'timesheet-css');
         $this->addCss('scheduleeditor.css', 'scheduleeditor-css');
     }
 

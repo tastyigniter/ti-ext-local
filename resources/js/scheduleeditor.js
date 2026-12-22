@@ -1,216 +1,216 @@
-+function ($) {
+/*
+ * Schedule editor form widget
+ *
+ * Data attributes:
+ * - data-control="scheduleeditor" - enables the widget on an element
+ */
+;(function () {
     "use strict";
 
-    var ScheduleEditor = function (element, options) {
-        this.$el = $(element)
-        this.options = options
-        this.editorModal = null
-        this.timesheet = null
+    const {data: getData, dataOptions} = ti.utils
 
-        this.init()
-    }
+    class ScheduleEditor {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
+            this.editorModal = null
+            this.timesheet = null
 
-    ScheduleEditor.prototype.constructor = ScheduleEditor
+            this.init()
+        }
 
-    ScheduleEditor.prototype.dispose = function () {
-        this.editorModal.remove()
-        this.editorModal = null
-    }
+        init() {
+            this.onControlClickHandler = (event, el) => this.onControlClick(event, el)
+            ti.on(this.el, 'click', '[data-editor-control]', this.onControlClickHandler)
+        }
 
-    ScheduleEditor.prototype.init = function () {
-        this.$el.on('click', '[data-editor-control]', $.proxy(this.onControlClick, this))
-    }
+        dispose() {
+            ti.off(this.el, 'click', '[data-editor-control]', this.onControlClickHandler)
+            ti.widget.forget(this.el, 'scheduleEditor')
 
-    ScheduleEditor.prototype.initTimesheet = function () {
-        var $timesheet = $(this.options.timesheetSelector),
-            timesheetOptions = $timesheet.data(),
-            timesheetHeadings = this.getTimesheetHeadings(),
-            timesheetData = this.parseTimesheetData()
+            if (this.timesheet) this.timesheet.dispose()
+            if (this.editorModal) this.editorModal.hide()
 
-        this.timesheet = $timesheet.find('table > tbody').timeSheet({
-            data: {
-                dimensions: [this.options.timesheetYCount, this.options.timesheetXCount * 60 / timesheetOptions.cellDuration],
-                colHead: timesheetHeadings,
-                rowHead: timesheetOptions.days,
-                sheetHead: {name: this.options.timesheetHeadText},
-                sheetData: timesheetData.data,
-            },
-            remarks: {title: '', default: this.options.timesheetEmptyText},
-            end: $.proxy(this.onTimesheetEnd, this)
-        });
+            this.timesheet = null
+            this.editorModal = null
+            this.el = null
+            this.options = null
+        }
 
-        timesheetData.remarks.forEach(function (remark, idx) {
-            this.timesheet.setRemark(idx, remark === '' ? '-' : remark);
-        }, this);
+        getTimesheetElement() {
+            const modalEl = this.editorModal && this.editorModal.modalElement
 
-        this.onTimesheetEnd()
-    }
+            return (modalEl && modalEl.querySelector(this.options.timesheetSelector))
+                || document.querySelector(this.options.timesheetSelector)
+        }
 
-    ScheduleEditor.prototype.loadRecordForm = function (event) {
-        var $button = $(event.currentTarget)
+        getTimesheetOptions() {
+            return dataOptions(this.getTimesheetElement())
+        }
 
-        this.editorModal = new $.ti.recordEditor.modal({
-            alias: this.options.alias,
-            recordId: $button.data('schedule-code'),
-            onLoad: $.proxy(this.onModalLoad, this),
-            onSave: function () {
-                this.hide()
+        initTimesheet() {
+            const timesheetEl = this.getTimesheetElement()
+            if (!timesheetEl) return
+
+            const timesheetOptions = this.getTimesheetOptions(),
+                timesheetHeadings = this.getTimesheetHeadings(),
+                timesheetData = this.parseTimesheetData()
+
+            if (this.timesheet) this.timesheet.dispose()
+
+            this.timesheet = new ti.TimeSheet(timesheetEl.querySelector('table > tbody'), {
+                data: {
+                    dimensions: [this.options.timesheetYCount, this.options.timesheetXCount * 60 / timesheetOptions.cellDuration],
+                    colHead: timesheetHeadings,
+                    rowHead: timesheetOptions.days,
+                    sheetHead: {name: this.options.timesheetHeadText},
+                    sheetData: timesheetData.data,
+                },
+                remarks: {title: '', default: this.options.timesheetEmptyText},
+                end: () => this.onTimesheetEnd(),
+            })
+
+            timesheetData.remarks.forEach((remark, idx) => {
+                this.timesheet.setRemark(idx, remark === '' ? '-' : remark)
+            })
+
+            this.onTimesheetEnd()
+        }
+
+        loadRecordForm(button) {
+            const self = this
+
+            this.editorModal = new ti.recordEditor.modal({
+                alias: this.options.alias,
+                recordId: getData(button, 'schedule-code'),
+                onLoad() {
+                    self.onModalLoad()
+                },
+                onSave() {
+                    this.hide()
+                },
+                onClose() {
+                    if (self.timesheet) self.timesheet.dispose()
+                    self.timesheet = null
+                    self.editorModal = null
+                },
+            })
+        }
+
+        getTimesheetHeadings() {
+            const cellDuration = this.getTimesheetOptions().cellDuration,
+                pad = (value) => value.toString().padStart(2, '0'),
+                result = []
+
+            for (let hourOfDay = 0; hourOfDay < 24; hourOfDay++) {
+                const hourPadded = pad(hourOfDay),
+                    nextHourPadded = pad(hourOfDay === 23 ? 0 : hourOfDay+1)
+
+                for (let minuteOfDay = 0; minuteOfDay < 60; minuteOfDay += cellDuration) {
+                    result.push({
+                        name: (hourOfDay % 4 === 0) ? hourPadded : '&nbsp;&nbsp;&nbsp;&nbsp;',
+                        title: hourPadded+':'+pad(minuteOfDay)+'-'+(minuteOfDay === (60 - cellDuration)
+                            ? nextHourPadded+':00'
+                            : hourPadded+':'+(minuteOfDay + (60 / cellDuration))),
+                    })
+                }
             }
-        })
-    }
 
-    ScheduleEditor.prototype.getTimesheetHeadings = function () {
-        var timesheetOptions = $(this.options.timesheetSelector).data(),
-            result = [];
+            return result
+        }
 
-        for (let hourOfDay = 0; hourOfDay < 24; hourOfDay++) {
-            let hourPadded = hourOfDay.toString();
-            let nextHourPadded = (hourOfDay === 23 ? 0 : (hourOfDay + 1)).toString();
+        parseTimesheetData() {
+            const timesheetOptions = this.getTimesheetOptions(),
+                result = {data: [], remarks: []}
 
-            if (hourPadded.length < 2) hourPadded = '0' + hourPadded;
-            if (nextHourPadded.length < 2) nextHourPadded = '0' + nextHourPadded;
+            for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
+                const day = [],
+                    dayValues = timesheetOptions.values[dayOfWeek]
 
-            for (let minuteOfDay = 0; minuteOfDay < 60; minuteOfDay = minuteOfDay + timesheetOptions.cellDuration) {
-                let minutePadded = minuteOfDay.toString();
+                if (dayValues) {
+                    const timesheetHours = dayValues.hours
+                    let isOpen = false
 
-                if (minutePadded.length < 2) minutePadded = '0' + minutePadded;
+                    for (let hourOfDay = 0; hourOfDay < 24; hourOfDay++) {
+                        for (let minuteOfDay = 0; minuteOfDay < 60; minuteOfDay += timesheetOptions.cellDuration) {
+                            timesheetHours.forEach((hours) => {
+                                const openHour = hours.open.split(':').map((v) => parseInt(v)),
+                                    closeHour = hours.close.split(':').map((v) => parseInt(v))
 
-                result.push({
-                    name: (hourOfDay % 4 === 0) ? hourPadded : '&nbsp;&nbsp;&nbsp;&nbsp;',
-                    title: hourPadded + ':' + minutePadded + '-' + (minuteOfDay === (60 - timesheetOptions.cellDuration) ? nextHourPadded + ':00' : hourPadded + ':' + (minuteOfDay + (60 / timesheetOptions.cellDuration))),
-                })
+                                if (openHour[0] === hourOfDay && openHour[1] <= minuteOfDay) isOpen = true
+                                if (closeHour[0] === hourOfDay && closeHour[1] <= minuteOfDay) isOpen = false
+                            })
+                            day.push(isOpen ? 1 : 0)
+                        }
+                    }
+
+                    result.remarks.push(dayValues.hours.map((hours) => hours.open+'-'+hours.close).join(', '))
+                } else {
+                    result.remarks.push('-')
+                }
+
+                result.data.push(day)
+            }
+
+            return result
+        }
+
+        // EVENT HANDLERS
+        // ============================
+
+        onControlClick(event, button) {
+            switch (getData(button, 'editor-control')) {
+                case 'load-schedule':
+                    this.loadRecordForm(button)
+                    break
             }
         }
 
-        return result;
-    }
+        onModalLoad() {
+            this.initTimesheet()
+        }
 
-    ScheduleEditor.prototype.parseTimesheetData = function () {
-        var timesheetOptions = $(this.options.timesheetSelector).data(),
-            result = {
-                data: [],
-                remarks: [],
-            }
+        onTimesheetEnd() {
+            const timesheetOptions = this.getTimesheetOptions(),
+                minuteDivisor = (60 / timesheetOptions.cellDuration),
+                formatTime = (index) => {
+                    let time = Math.floor(index / minuteDivisor)+':'+(index % minuteDivisor) * (60 / timesheetOptions.cellDuration)
+                    if (time.indexOf(':') === 1) time = '0'+time
+                    if (time.length === 4) time += '0'
 
-        for (var dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
-            var day = [];
-            if (timesheetOptions.values[dayOfWeek]) {
-                var timesheetHours = timesheetOptions.values[dayOfWeek].hours;
-                var isOpen = false;
-                for (var hourOfDay = 0; hourOfDay < 24; hourOfDay++) {
-                    for (var minuteOfDay = 0; minuteOfDay < 60; minuteOfDay = minuteOfDay + timesheetOptions.cellDuration) {
-                        for (var valueIterator = 0; valueIterator < timesheetHours.length; valueIterator++) {
-                            var openHour = timesheetHours[valueIterator].open.split(':').map(function (v) {
-                                return parseInt(v)
-                            });
-                            var closeHour = timesheetHours[valueIterator].close.split(':').map(function (v) {
-                                return parseInt(v)
-                            });
+                    return time
+                },
+                value = []
 
-                            if (openHour[0] === hourOfDay && openHour[1] <= minuteOfDay) {
-                                isOpen = true;
-                            }
-                            if (closeHour[0] === hourOfDay && closeHour[1] <= minuteOfDay) {
-                                isOpen = false;
-                            }
-                        }
-                        day.push(isOpen ? 1 : 0);
+            this.timesheet.getSheetStates().forEach((day, idx) => {
+                const hours = []
+                let isOpen = false,
+                    openTime = ''
+
+                for (let dayIterator = 0; dayIterator < this.options.timesheetXCount; dayIterator++) {
+                    if (day[dayIterator] === 1 && !isOpen) {
+                        isOpen = true
+                        openTime = formatTime(dayIterator)
+                    } else if (day[dayIterator] === 0 && isOpen) {
+                        isOpen = false
+                        hours.push({open: openTime, close: formatTime(dayIterator)})
+                        openTime = ''
                     }
                 }
 
-                var remark = [];
-                timesheetOptions.values[dayOfWeek].hours.forEach(function (hours) {
-                    remark.push(hours.open + '-' + hours.close);
-                });
-                remark = remark.join(', ');
-                result.remarks.push(remark);
+                if (isOpen) hours.push({open: openTime, close: '23:59'})
 
-            } else {
-                result.remarks.push('-');
-            }
-            result.data.push(day);
+                value.push({day: idx, hours, status: hours.length > 0})
+
+                const remark = hours.map((h) => h.open+'-'+h.close).join(', ')
+                this.timesheet.setRemark(idx, remark === '' ? '-' : remark)
+            })
+
+            const scope = (this.editorModal && this.editorModal.modalElement) || document
+            scope.querySelectorAll('[name="'+timesheetOptions.fieldName+'"]').forEach((input) => {
+                input.value = JSON.stringify(value)
+            })
         }
-
-        return result
-    }
-
-    // EVENT HANDLERS
-    // ============================
-
-    ScheduleEditor.prototype.onControlClick = function (event) {
-        var control = $(event.currentTarget).data('editor-control')
-
-        switch (control) {
-            case 'load-schedule':
-                this.loadRecordForm(event)
-                break;
-        }
-    }
-
-    ScheduleEditor.prototype.onModalLoad = function () {
-        this.initTimesheet()
-    }
-
-    ScheduleEditor.prototype.onTimesheetEnd = function (sheet) {
-        var $value = [],
-            timesheetOptions = $(this.options.timesheetSelector).data(),
-            minuteDivisor = (60 / timesheetOptions.cellDuration);
-
-        this.timesheet.getSheetStates().forEach(function (day, idx) {
-            var isOpen = false;
-            var myValue = [];
-            var openTime = '';
-            var closeTime = '';
-            var remark = '';
-
-            for (var dayIterator = 0; dayIterator < this.options.timesheetXCount; dayIterator++) {
-                if (day[dayIterator] === 1 && !isOpen) {
-                    isOpen = true;
-                    openTime = Math.floor(dayIterator / minuteDivisor) + ':' + (dayIterator % minuteDivisor) * (60 / timesheetOptions.cellDuration);
-                    if (openTime.indexOf(':') === 1) openTime = '0' + openTime;
-                    if (openTime.length === 4) openTime += '0';
-                } else if (day[dayIterator] === 0 && isOpen) {
-                    isOpen = false;
-                    closeTime = Math.floor(dayIterator / minuteDivisor) + ':' + (dayIterator % minuteDivisor) * (60 / timesheetOptions.cellDuration);
-                    if (closeTime.indexOf(':') === 1) closeTime = '0' + closeTime;
-                    if (closeTime.length === 4) closeTime += '0';
-
-                    myValue.push({
-                        open: openTime,
-                        close: closeTime
-                    });
-
-                    openTime = '';
-                    closeTime = '';
-                }
-            }
-
-            if (isOpen) {
-                myValue.push({
-                    open: openTime,
-                    close: '23:59'
-                });
-            }
-
-            $value.push({
-                day: idx,
-                hours: myValue,
-                status: myValue.length > 0
-            });
-
-            if (myValue.length) {
-                remark = [];
-                myValue.forEach(function (hours) {
-                    remark.push(hours.open + '-' + hours.close);
-                });
-                remark = remark.join(', ');
-            }
-
-            this.timesheet.setRemark(idx, remark === '' ? '-' : remark);
-
-        }, this);
-
-        $('[name="' + timesheetOptions.fieldName + '"]').val(JSON.stringify($value));
     }
 
     ScheduleEditor.DEFAULTS = {
@@ -223,38 +223,5 @@
         timesheetYCount: 7,
     }
 
-    // FormTable PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.scheduleEditor
-
-    $.fn.scheduleEditor = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.scheduleEditor')
-            var options = $.extend({}, ScheduleEditor.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.scheduleEditor', (data = new ScheduleEditor(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.scheduleEditor.Constructor = ScheduleEditor
-
-    // ScheduleEditor NO CONFLICT
-    // =================
-
-    $.fn.scheduleEditor.noConflict = function () {
-        $.fn.scheduleEditor = old
-        return this
-    }
-
-    // ScheduleEditor DATA-API
-    // ===============
-    $(document).render(function () {
-        $('[data-control="scheduleeditor"]').scheduleEditor()
-    })
-}(window.jQuery);
+    ti.widget('scheduleEditor', ScheduleEditor, {selector: '[data-control="scheduleeditor"]'})
+})();

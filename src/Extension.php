@@ -8,7 +8,6 @@ use Igniter\Admin\Classes\MainMenuItem;
 use Igniter\Admin\Classes\Navigation;
 use Igniter\Admin\DashboardWidgets\Charts;
 use Igniter\Admin\Facades\AdminMenu;
-use Igniter\Admin\Widgets\Form;
 use Igniter\Automation\AutomationRules\Actions\SendMailTemplate;
 use Igniter\Automation\AutomationRules\Events\OrderSchedule;
 use Igniter\Cart\AutomationRules\Conditions\OrderAttribute;
@@ -88,7 +87,6 @@ class Extension extends BaseExtension
         $this->bindRememberLocationAreaEvents();
 
         $this->addReviewsRelationship();
-        $this->addAssetsToReviewsSettingsPage();
         $this->extendDashboardChartsDatasets();
 
         User::extend(function($model): void {
@@ -292,19 +290,6 @@ class Extension extends BaseExtension
                     ]);
                 }
             });
-        });
-    }
-
-    protected function addAssetsToReviewsSettingsPage()
-    {
-        Event::listen('admin.form.extendFieldsBefore', function(Form $form): void {
-            if (!$form->model instanceof ReviewSettings) {
-                return;
-            }
-
-            $form->addJs('~/app/admin/formwidgets/repeater/assets/vendor/sortablejs/Sortable.min.js', 'sortable-js');
-            $form->addJs('~/app/admin/formwidgets/repeater/assets/vendor/sortablejs/jquery-sortable.js', 'jquery-sortable-js');
-            $form->addJs('~/app/admin/assets/js/ratings.js', 'ratings-js');
         });
     }
 

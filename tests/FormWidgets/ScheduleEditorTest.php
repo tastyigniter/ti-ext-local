@@ -42,11 +42,11 @@ it('prepares variables correctly', function(): void {
 });
 
 it('loads assets correctly', function(): void {
-    Assets::shouldReceive('addJs')->once()->with('vendor/timesheet/timesheet.js', 'timesheet-js');
+    Assets::shouldReceive('addJs')->once()->with('timesheet.js', 'timesheet-js');
     Assets::shouldReceive('addJs')->once()->with('formwidgets/recordeditor.modal.js', 'recordeditor-modal-js');
     Assets::shouldReceive('addJs')->once()->with('scheduleeditor.js', 'scheduleeditor-js');
 
-    Assets::shouldReceive('addCss')->once()->with('vendor/timesheet/timesheet.css', 'timesheet-css');
+    Assets::shouldReceive('addCss')->once()->with('timesheet.css', 'timesheet-css');
     Assets::shouldReceive('addCss')->once()->with('scheduleeditor.css', 'scheduleeditor-css');
 
     $this->scheduleEditorWidget->assetPath = [];

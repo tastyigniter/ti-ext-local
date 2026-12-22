@@ -10,7 +10,7 @@ use Override;
 
 /**
  * Star Rating
- * Renders a raty star field.
+ * Renders a star rating field.
  */
 class StarRating extends BaseFormWidget
 {
@@ -55,9 +55,6 @@ class StarRating extends BaseFormWidget
     #[Override]
     public function loadAssets(): void
     {
-        $this->addCss('vendor/raty/jquery.raty.css', 'jquery-raty-css');
-        $this->addJs('vendor/raty/jquery.raty.js', 'jquery-raty-js');
-
         $this->addCss('css/starrating.css', 'starrating-css');
         $this->addJs('js/starrating.js', 'starrating-js');
     }

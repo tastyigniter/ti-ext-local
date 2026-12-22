@@ -37,9 +37,7 @@ it('prepares variables correctly', function(): void {
 });
 
 it('loads assets correctly', function(): void {
-    Assets::shouldReceive('addCss')->once()->with('vendor/raty/jquery.raty.css', 'jquery-raty-css');
     Assets::shouldReceive('addCss')->once()->with('css/starrating.css', 'starrating-css');
-    Assets::shouldReceive('addJs')->once()->with('vendor/raty/jquery.raty.js', 'jquery-raty-js');
     Assets::shouldReceive('addJs')->once()->with('js/starrating.js', 'starrating-js');
 
     $this->starRatingWidget->assetPath = [];

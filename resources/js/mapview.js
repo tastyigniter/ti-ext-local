@@ -2,26 +2,236 @@
  * Map View for google maps
  *
  * Data attributes:
- * - data-control="map-view" - enables google maps
+ * - data-control="map-view" - the map container (initialised on demand, e.g. by the map area widget)
  *
  * JavaScript API:
- * $('#mapDiv').mapView()
+ * ti.widget.getOrCreate(element, 'mapView').refresh()
  */
-+function ($) {
+;(function () {
     "use strict";
 
-    // MapView CLASS DEFINITION
-    // ============================
+    const {dataOptions} = ti.utils
 
-    var MapView = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.map = null
-        this.marker = null
-        this.mapShapes = {}
+    class MapView {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.map = null
+            this.marker = null
+            this.mapShapes = {}
+        }
+
+        init() {
+            this.form = this.el.closest('form')
+            this.mapViewEl = this.el.querySelector('.map-view')
+
+            this.initMap()
+        }
+
+        dispose() {
+            Object.values(this.mapShapes).forEach((shape) => {
+                if (shape) shape.dispose()
+            })
+            ti.widget.forget(this.el, 'mapView')
+
+            this.options = null
+            this.el = null
+            this.mapViewEl = null
+            this.map = null
+            this.marker = null
+            this.mapShapes = {}
+        }
+
+        refresh() {
+            this.init()
+        }
+
+        resize() {
+            if (!this.map || !Object.keys(this.mapShapes).length) {
+                return
+            }
+
+            const allBounds = new google.maps.LatLngBounds(),
+                selectedShape = this.getSelectedShape(),
+                shapes = selectedShape ? [selectedShape] : Object.values(this.mapShapes)
+
+            shapes.forEach((shape) => {
+                const bounds = shape ? shape.getBounds() : null
+                if (bounds) allBounds.union(bounds)
+            })
+
+            this.map.fitBounds(allBounds)
+        }
+
+        initMap() {
+            const mapCenter = this.options.mapCenter
+
+            if (!mapCenter || !mapCenter.lat || !mapCenter.lng) {
+                alert('Map is missing center coordinates, please enter an address then click save.')
+                return
+            }
+
+            if (!(typeof google === "object" && typeof google.maps === "object")) {
+                alert('Missing Google Maps Javascript Library, please provide your maps api key on the general system settings page.')
+                return
+            }
+
+            // Map Div must have an height
+            const height = this.options.mapHeight
+            this.mapViewEl.style.height = typeof height === 'number' ? height+'px' : height
+
+            const center = new google.maps.LatLng(parseFloat(mapCenter.lat), parseFloat(mapCenter.lng))
+
+            this.map = new google.maps.Map(this.mapViewEl, {
+                zoom: this.options.mapZoom,
+                center: center,
+                mapTypeId: google.maps.MapTypeId.ROADMAP,
+                zoomControl: true,
+                fullscreenControl: true,
+                mapTypeControl: false,
+                rotateControl: true,
+                streetViewControl: false,
+                disableDefaultUI: true,
+            })
+
+            this.marker = new google.maps.Marker({
+                position: center,
+                map: this.map,
+            })
+
+            this.initShapes()
+        }
+
+        //
+        // Shape
+        //
+
+        initShapes() {
+            document.querySelectorAll(this.options.mapShapeSelector).forEach((el) => {
+                this.createShape(el, dataOptions(el))
+            })
+        }
+
+        getShapeData() {
+            if (!this.mapShapes)
+                return
+
+            const data = {}
+            Object.keys(this.mapShapes).forEach((shapeId) => {
+                const shape = this.mapShapes[shapeId]
+                if (!shapeId || !shape) return
+
+                const innerData = {circle: {}, polygon: {}, vertices: []},
+                    circle = shape.getMapObject('circle'),
+                    polygon = shape.getMapObject('polygon')
+
+                if (circle) {
+                    innerData.circle = {
+                        lat: circle.getCenter().lat(),
+                        lng: circle.getCenter().lng(),
+                        radius: circle.getRadius(),
+                    }
+                }
+
+                if (polygon) {
+                    const vertices = polygon.getPath(),
+                        encodedPath = google.maps.geometry.encoding.encodePath(vertices)
+
+                    innerData.polygon = encodedPath.replace(/\\/g, ',').replace(/\//g, '-')
+                    for (let i = 0; i < vertices.getLength(); i++) {
+                        const xy = vertices.getAt(i)
+                        innerData.vertices.push({lat: xy.lat(), lng: xy.lng()})
+                    }
+                }
+
+                data[shapeId] = innerData
+            })
+
+            return data
+        }
+
+        createShape(el, shapeOptions) {
+            el = ti.utils.toElement(el)
+            shapeOptions.options = Object.assign({}, shapeOptions.options)
+            shapeOptions.options.map = this.map
+            shapeOptions.options.mapView = this.mapViewEl
+            shapeOptions.editable = !!this.options.mapEditableShape
+
+            const shape = new ti.mapView.shape(el, shapeOptions)
+            this.setShape(shape)
+
+            return shape
+        }
+
+        removeShape(shape) {
+            const shapeObj = this.getShape(shape)
+
+            if (!shapeObj)
+                return
+
+            const shapeIndex = shapeObj.getId()
+
+            shapeObj.dispose()
+            delete this.mapShapes[shapeIndex]
+            this.resize()
+        }
+
+        setShape(shape) {
+            this.mapShapes[shape.options.id] = shape
+            this.resize()
+        }
+
+        getShape(shape) {
+            if (!shape)
+                return null
+
+            if (typeof shape == "object")
+                return shape
+
+            return this.mapShapes[shape] ? this.mapShapes[shape] : undefined
+        }
+
+        getSelectedShape() {
+            return Object.values(this.mapShapes).find((shape) => shape && shape.getSelectedMapObject())
+        }
+
+        toggleVisibleShape(shape) {
+            const shapeObj = this.getShape(shape)
+            if (shapeObj) shapeObj.toggleVisible()
+        }
+
+        showShape(shape, type) {
+            const shapeObj = this.getShape(shape)
+            if (shapeObj) shapeObj.show(type)
+        }
+
+        hideShape(shape, type) {
+            const shapeObj = this.getShape(shape)
+            if (shapeObj) shapeObj.hide(type)
+        }
+
+        editShape(shape) {
+            const shapeObj = this.getShape(shape)
+
+            if (!shapeObj)
+                return
+
+            this.clearAllEditable()
+            shapeObj.edit()
+            shapeObj.bringToFront()
+        }
+
+        clearEditShape(shape) {
+            const shapeObj = this.getShape(shape)
+            if (shapeObj) shapeObj.clearEdit()
+        }
+
+        clearAllEditable() {
+            Object.values(this.mapShapes).forEach((shape) => {
+                if (shape) shape.clearEdit()
+            })
+        }
     }
-
-    MapView.prototype.constructor = MapView
 
     MapView.DEFAULTS = {
         mapHeight: 300,
@@ -31,317 +241,6 @@
         mapEditableShape: false,
     }
 
-    MapView.prototype.init = function () {
-        this.$form = this.$el.closest('form')
-        this.$mapView = this.$el.find('.map-view')
-
-        this.clearMapTimer()
-
-        // Initialize Google Map
-        this.mapTimer = window.setTimeout(this.initMap(), 300)
-    }
-
-    MapView.prototype.dispose = function () {
-        this.clearMapTimer()
-        this.clearShapeTrackerTimer()
-        this.options = null
-        this.$el = null
-        this.$mapView = null
-        this.map = null
-        this.marker = null
-        this.mapShapes = {}
-    }
-
-    MapView.prototype.refresh = function () {
-        this.init()
-    }
-
-    MapView.prototype.resize = function () {
-        var allBounds, selectedShape
-
-        if (!this.map || !Object.keys(this.mapShapes).length) {
-            return;
-        }
-
-        allBounds = new google.maps.LatLngBounds()
-        selectedShape = this.getSelectedShape()
-
-        if (selectedShape) {
-            var bounds = selectedShape.getBounds()
-            if (bounds) allBounds.union(bounds)
-        } else {
-            for (var index in this.mapShapes) {
-                if (this.mapShapes[index]) {
-                    var bounds = this.mapShapes[index].getBounds()
-                    if (bounds) allBounds.union(bounds)
-                }
-            }
-        }
-
-        this.map.fitBounds(allBounds);
-    }
-
-    MapView.prototype.initMap = function () {
-        if (!this.options.mapCenter || !this.options.mapCenter.lat || !this.options.mapCenter.lng) {
-            alert('Map is missing center coordinates, please enter an address then click save.')
-            return;
-        }
-
-        if (!(typeof google === "object" && typeof google.maps === "object")) {
-            alert('Missing Google Maps Javascript Library, please provide your maps api key on the general system settings page.')
-            return;
-        }
-
-        // Map Div must have an height
-        this.$mapView.css('height', this.options.mapHeight)
-
-        var mapCenter = new google.maps.LatLng(
-                parseFloat(this.options.mapCenter.lat),
-                parseFloat(this.options.mapCenter.lng)
-            ),
-            mapOptions = {
-                zoom: this.options.mapZoom,
-                center: mapCenter,
-                mapTypeId: google.maps.MapTypeId.ROADMAP,
-                zoomControl: true,
-                fullscreenControl: true,
-                mapTypeControl: false,
-                rotateControl: true,
-                streetViewControl: false,
-                disableDefaultUI: true
-            }
-
-        this.map = new google.maps.Map(this.$mapView[0], mapOptions);
-
-        this.marker = new google.maps.Marker({
-            position: mapCenter,
-            map: this.map
-        })
-
-        this.initShapes()
-    }
-
-    //
-    // Shape
-    //
-
-    MapView.prototype.initShapes = function () {
-        var self = this
-
-        $(this.options.mapShapeSelector).each(function () {
-            var $this = $(this)
-            self.createShape($this, $this.data())
-        })
-    }
-
-    MapView.prototype.getShapeData = function () {
-        if (!this.mapShapes)
-            return
-
-        var data = {}
-        for (var shapeId in this.mapShapes) {
-            if (!shapeId || !this.mapShapes[shapeId]) continue
-
-            var innerData = {circle: {}, polygon: {}, vertices: []},
-                shape = this.mapShapes[shapeId];
-
-            var circle = shape.getMapObject('circle')
-
-            if (circle) {
-                innerData.circle = {
-                    lat: circle.getCenter().lat(),
-                    lng: circle.getCenter().lng(),
-                    radius: circle.getRadius(),
-                }
-            }
-
-            var polygon = shape.getMapObject('polygon')
-
-            if (polygon) {
-                var vertices = polygon.getPath(),
-                    encodedPath = google.maps.geometry.encoding.encodePath(vertices)
-
-                innerData.polygon = encodedPath.replace(/\\/g, ',').replace(/\//g, '-')
-                for (var i = 0; i < vertices.getLength(); i++) {
-                    var xy = vertices.getAt(i);
-                    innerData.vertices.push({
-                        lat: xy.lat(),
-                        lng: xy.lng()
-                    });
-                }
-            }
-
-            data[shapeId] = innerData
-        }
-
-        return data
-    }
-
-    MapView.prototype.createShape = function ($el, shapeOptions) {
-        shapeOptions.options.map = this.map;
-        shapeOptions.options.mapView = this.$mapView;
-        shapeOptions.editable = !!this.options.mapEditableShape;
-
-        var shape = new $.ti.mapView.shape($el, shapeOptions)
-        $el.data('ti.mapView.shape', shape)
-        this.setShape(shape)
-    }
-
-    MapView.prototype.removeShape = function (shape) {
-        var shapeObj = this.getShape(shape)
-
-        if (!shapeObj)
-            return
-
-        var shapeIndex = shapeObj.getId()
-
-        shapeObj.dispose()
-        delete this.mapShapes[shapeIndex]
-        this.resize()
-    }
-
-    MapView.prototype.setShape = function (shape) {
-        var shapeId = shape.options.id
-        this.mapShapes[shapeId] = shape
-        this.resize()
-    }
-
-    MapView.prototype.getShape = function (shape) {
-        if (!shape)
-            return null
-
-        if (typeof shape == "object")
-            return shape
-
-        if (this.mapShapes[shape])
-            return this.mapShapes[shape]
-    }
-
-    MapView.prototype.getSelectedShape = function () {
-        if (!Object.keys(this.mapShapes).length) {
-            return;
-        }
-
-        for (var index in this.mapShapes) {
-            if (this.mapShapes[index].getSelectedMapObject()) {
-                return this.mapShapes[index];
-            }
-        }
-    }
-
-    MapView.prototype.toggleVisibleShape = function (shape) {
-        var shapeObj;
-
-        shapeObj = this.getShape(shape);
-
-        if (!shapeObj)
-            return
-
-        shapeObj.toggleVisible()
-    }
-
-    MapView.prototype.showShape = function (shape, type) {
-        var shapeObj;
-
-        shapeObj = this.getShape(shape);
-        if (!shapeObj)
-            return
-
-        shapeObj.show(type)
-    }
-
-    MapView.prototype.hideShape = function (shape, type) {
-        var shapeObj;
-
-        shapeObj = this.getShape(shape);
-
-        if (!shapeObj)
-            return
-
-        shapeObj.hide(type)
-    }
-
-    MapView.prototype.editShape = function (shape) {
-        var shapeObj;
-
-        shapeObj = this.getShape(shape);
-
-        if (!shapeObj)
-            return
-
-        this.clearAllEditable()
-        shapeObj.edit()
-        shapeObj.bringToFront()
-    }
-
-    MapView.prototype.clearEditShape = function (shape) {
-        var shapeObj;
-
-        shapeObj = this.getShape(shape);
-
-        if (!shapeObj)
-            return
-
-        shapeObj.clearEdit()
-    }
-
-    MapView.prototype.clearAllEditable = function () {
-        for (var index in this.mapShapes) {
-            var shape = this.mapShapes[index];
-            if (shape) shape.clearEdit()
-        }
-    }
-
-    MapView.prototype.clearMapTimer = function () {
-        if (this.mapTimer === null)
-            return
-
-        clearTimeout(this.mapTimer)
-        this.mapTimer = null
-    }
-
-    MapView.prototype.clearShapeTrackerTimer = function () {
-        if (this.shapeTrackerTimer === null)
-            return
-
-        clearTimeout(this.shapeTrackerTimer)
-        this.shapeTrackerTimer = null
-    }
-
-    // MapView PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.mapView
-
-    $.fn.mapView = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.mapView')
-            var options = $.extend({}, MapView.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.mapView', (data = new MapView(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.mapView.Constructor = MapView
-
-    // MapView NO CONFLICT
-    // =================
-
-    $.fn.mapView.noConflict = function () {
-        $.fn.mapView = old
-        return this
-    }
-
-
-    // BUTTON DEFINITIONS
-    // =================
-
-    if ($.ti === undefined)
-        $.ti = {}
-
-}(window.jQuery);
+    // Not auto-initialised: the map is created when a consumer calls refresh()
+    ti.widget('mapView', MapView, {selector: '[data-control="map-view"]', auto: false})
+})();
