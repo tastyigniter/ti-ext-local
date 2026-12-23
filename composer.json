@@ -10,13 +10,13 @@
         }
     ],
     "require": {
-        "tastyigniter/core": "^v4.4",
-        "tastyigniter/ti-ext-automation": "^v4.0",
-        "tastyigniter/ti-ext-cart": "^v4.0",
-        "tastyigniter/ti-ext-reservation": "^v4.0"
+        "tastyigniter/core": "5.x-dev as 5.0",
+        "tastyigniter/ti-ext-automation": "5.x-dev as 5.0",
+        "tastyigniter/ti-ext-cart": "5.x-dev as 5.0",
+        "tastyigniter/ti-ext-reservation": "5.x-dev as 5.0"
     },
     "require-dev": {
-        "igniterlabs/ti-ext-importexport": "^v4.0",
+        "igniterlabs/ti-ext-importexport": "5.x-dev as 5.0",
         "larastan/larastan": "^3.0",
         "laravel/pint": "^1.2",
         "pestphp/pest-plugin-laravel": "^4.0",
