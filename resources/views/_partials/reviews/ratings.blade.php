@@ -18,7 +18,7 @@
                     <a
                         class="btn btn-outline-danger border-none"
                         role="button"
-                        onclick="confirm('@lang('admin::lang.alert_warning_confirm')') ? $(this).parent().parent().remove() : false"
+                        onclick="confirm(@js(__('admin::lang.alert_warning_confirm'))) ? $(this).parent().parent().remove() : false"
                     ><i class="fa fa-trash-alt"></i></a>
                 </td>
                 <td>
@@ -44,7 +44,7 @@
                     role="button"
                     data-control="ratings"
                     data-table-row="{{ $table_row }}"
-                    data-confirm-message="@lang('admin::lang.alert_warning_confirm')"
+                    data-confirm-message="{{ __('admin::lang.alert_warning_confirm') }}"
                 ><i class="fa fa-plus"></i></a>
             </td>
             <td></td>

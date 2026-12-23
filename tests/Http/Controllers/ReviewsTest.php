@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Igniter\Local\Tests\Http\Controllers;
 
 use Igniter\Cart\Models\Order;
+use Igniter\Local\Models\Location;
 use Igniter\Local\Models\Review;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
 
 it('loads reviews page', function(): void {
     actingAsSuperUser()
@@ -85,4 +88,21 @@ it('deletes review', function(): void {
         ]);
 
     expect(Review::where('review_id', $review->getKey())->exists())->toBeFalse();
+});
+
+it('only bulk deletes reviews of the staff locations', function(): void {
+    $role = UserRole::factory()->create(['permissions' => ['Admin.Reviews' => 1]]);
+    $user = User::factory()->create(['super_user' => false, 'status' => true, 'user_role_id' => $role->getKey()]);
+    $user->locations()->sync([($location = Location::factory()->create())->getKey()]);
+    $own = Review::factory()->create(['location_id' => $location->getKey()]);
+    $other = Review::factory()->create(['location_id' => Location::factory()->create()->getKey()]);
+
+    $this->actingAs($user->fresh(), 'igniter-admin')
+        ->post(route('igniter.local.reviews'), ['checked' => [$own->getKey(), $other->getKey()]], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onDelete',
+        ]);
+
+    expect(Review::find($own->getKey()))->toBeNull()
+        ->and(Review::find($other->getKey()))->not->toBeNull();
 });

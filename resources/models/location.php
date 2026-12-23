@@ -227,12 +227,30 @@ $config['form']['tabs'] = [
             'span' => 'right',
             'cssClass' => 'flex-width',
         ],
+        'location_lat' => [
+            'label' => 'lang:igniter.local::default.label_latitude',
+            'type' => 'text',
+            'span' => 'left',
+            'trigger' => [
+                'action' => 'hide',
+                'field' => 'is_auto_lat_lng',
+                'condition' => 'checked',
+            ],
+        ],
+        'location_lng' => [
+            'label' => 'lang:igniter.local::default.label_longitude',
+            'type' => 'text',
+            'span' => 'right',
+            'trigger' => [
+                'action' => 'hide',
+                'field' => 'is_auto_lat_lng',
+                'condition' => 'checked',
+            ],
+        ],
         'is_featured' => [
             'label' => 'lang:igniter.local::default.label_featured',
             'type' => 'switch',
             'default' => 0,
-            'span' => 'right',
-            'cssClass' => 'flex-width',
             'comment' => 'lang:igniter.local::default.help_featured',
         ],
         'featured_from' => [
@@ -254,26 +272,6 @@ $config['form']['tabs'] = [
             'trigger' => [
                 'action' => 'show',
                 'field' => 'is_featured',
-                'condition' => 'checked',
-            ],
-        ],
-        'location_lat' => [
-            'label' => 'lang:igniter.local::default.label_latitude',
-            'type' => 'text',
-            'span' => 'left',
-            'trigger' => [
-                'action' => 'hide',
-                'field' => 'is_auto_lat_lng',
-                'condition' => 'checked',
-            ],
-        ],
-        'location_lng' => [
-            'label' => 'lang:igniter.local::default.label_longitude',
-            'type' => 'text',
-            'span' => 'right',
-            'trigger' => [
-                'action' => 'hide',
-                'field' => 'is_auto_lat_lng',
                 'condition' => 'checked',
             ],
         ],
