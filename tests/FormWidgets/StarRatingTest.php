@@ -8,6 +8,7 @@ use Igniter\Admin\Classes\FormField;
 use Igniter\Local\FormWidgets\StarRating;
 use Igniter\Local\Http\Controllers\Locations;
 use Igniter\Local\Models\Location;
+use Igniter\Local\Models\ReviewSettings;
 use Igniter\System\Facades\Assets;
 
 beforeEach(function(): void {
@@ -23,7 +24,16 @@ beforeEach(function(): void {
 it('initializes correctly', function(): void {
     $this->starRatingWidget->initialize();
 
-    expect(StarRating::$hints)->toBeArray();
+    expect($this->starRatingWidget->hints)->toBe(ReviewSettings::getHints());
+});
+
+it('reads the hints from the review settings each time a widget is made', function(): void {
+    $this->starRatingWidget->initialize();
+    ReviewSettings::set('hints', [['value' => 'Bad'], ['value' => 'Good']]);
+
+    $widget = new StarRating($this->controller, new FormField('test_field', 'Star rating'), ['model' => new Location]);
+
+    expect($widget->hints)->toBe(['Bad', 'Good']);
 });
 
 it('prepares variables correctly', function(): void {

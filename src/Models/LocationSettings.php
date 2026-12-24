@@ -29,10 +29,8 @@ class LocationSettings extends Model
 
     protected static array $callbacks = [];
 
-    /**
-     * @var array Internal cache of model objects.
-     */
-    protected static $instances = [];
+    /** Request attribute holding this request's settings records, by location and settings code. */
+    protected const string INSTANCES_ATTRIBUTE = 'igniter.local.location_settings';
 
     public function __construct(array $attributes = [])
     {
@@ -42,18 +40,24 @@ class LocationSettings extends Model
         $this->bindEvent('model.saveInternal', $this->saveModelInternal(...));
     }
 
+    /**
+     * The location's settings record, loaded once per request. Kept on the request: in long-running
+     * workers such as Octane a record kept longer would show stale values, and saving it would
+     * overwrite newer values saved by another worker.
+     */
     public static function instance(Location $location, string $settingsCode)
     {
-        if (isset(self::$instances[$location->getKey()][$settingsCode])) {
-            return self::$instances[$location->getKey()][$settingsCode];
+        $instances = request()->attributes->get(self::INSTANCES_ATTRIBUTE, []);
+
+        if (!isset($instances[$location->getKey()][$settingsCode])) {
+            $instances[$location->getKey()][$settingsCode] = static::query()->firstOrNew([
+                'location_id' => $location->getKey(),
+                'item' => $settingsCode,
+            ]);
+            request()->attributes->set(self::INSTANCES_ATTRIBUTE, $instances);
         }
 
-        $instance = static::query();
-
-        return self::$instances[$location->getKey()][$settingsCode] = $instance->firstOrNew([
-            'location_id' => $location->getKey(),
-            'item' => $settingsCode,
-        ]);
+        return $instances[$location->getKey()][$settingsCode];
     }
 
     #[Override]
@@ -103,7 +107,7 @@ class LocationSettings extends Model
 
     public static function clearInternalCache(): void
     {
-        static::$instances = [];
+        request()->attributes->remove(self::INSTANCES_ATTRIBUTE);
     }
 
     public function scopeApplyLocationId($query, $locationId)

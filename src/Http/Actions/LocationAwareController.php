@@ -7,11 +7,13 @@ namespace Igniter\Local\Http\Actions;
 use Exception;
 use Igniter\Admin\Http\Actions\FormController;
 use Igniter\Admin\Http\Actions\ListController;
+use Igniter\Admin\Widgets\Filter;
+use Igniter\Admin\Widgets\Lists;
 use Igniter\Local\Facades\Location as LocationFacade;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\System\Classes\ControllerAction;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\Event;
+use WeakMap;
 
 class LocationAwareController extends ControllerAction
 {
@@ -29,6 +31,12 @@ class LocationAwareController extends ControllerAction
 
     protected array $requiredConfig = [];
 
+    /** Whether this controller's list and filter widgets get the location scope. */
+    protected bool $locationScopesListWidgets = false;
+
+    /** @var WeakMap<Lists|Filter, true> The list and filter widgets already given the location scope. */
+    protected WeakMap $locationBoundWidgets;
+
     /**
      * List_Controller constructor.
      *
@@ -45,8 +53,12 @@ class LocationAwareController extends ControllerAction
         // Build configuration
         $this->setConfig($controller->locationConfig, $this->requiredConfig);
 
+        $this->locationBoundWidgets = new WeakMap;
+
         $this->hideAction([
             'locationApplyScope',
+            'locationBindListWidget',
+            'locationBindFilterWidget',
         ]);
 
         $this->controller->bindEvent('controller.beforeRemap', function(): void {
@@ -71,21 +83,8 @@ class LocationAwareController extends ControllerAction
 
     protected function locationBindEvents()
     {
-        if ($this->controller->isClassExtendedWith(ListController::class)) {
-            Event::listen('admin.list.extendQuery', function($listWidget, $query): void {
-                if ((bool)$this->getConfig('applyScopeOnListQuery', true)) {
-                    $this->locationApplyScope($query);
-                }
-            });
-
-            Event::listen('admin.filter.extendQuery', function($filterWidget, $query, $scope): void {
-                if (array_get($scope->config, 'locationAware') === true
-                    && (bool)$this->getConfig('applyScopeOnListQuery', true)
-                ) {
-                    $this->locationApplyScope($query);
-                }
-            });
-        }
+        // The widgets are made later, by the page action; see locationBindListWidget().
+        $this->locationScopesListWidgets = $this->controller->isClassExtendedWith(ListController::class);
 
         if ($this->controller->isClassExtendedWith(FormController::class)) {
             $this->controller->bindEvent('admin.controller.extendFormQuery', function($query): void {
@@ -94,5 +93,45 @@ class LocationAwareController extends ControllerAction
                 }
             });
         }
+    }
+
+    /**
+     * Scope a list widget made by this controller to the current or assigned locations. The listener
+     * is bound to the widget, not the global dispatcher, so it goes away with the widget at the end of
+     * the request instead of applying to every later request in a long-running worker.
+     */
+    public function locationBindListWidget(Lists $widget): void
+    {
+        if (!$this->locationScopesListWidgets || isset($this->locationBoundWidgets[$widget])) {
+            return;
+        }
+
+        $this->locationBoundWidgets[$widget] = true;
+
+        $widget->bindEvent('list.extendQuery', function($query): void {
+            if ((bool)$this->getConfig('applyScopeOnListQuery', true)) {
+                $this->locationApplyScope($query);
+            }
+        }, -1);
+    }
+
+    /**
+     * Scope the options of this controller's location-aware filter scopes.
+     */
+    public function locationBindFilterWidget(Filter $widget): void
+    {
+        if (!$this->locationScopesListWidgets || isset($this->locationBoundWidgets[$widget])) {
+            return;
+        }
+
+        $this->locationBoundWidgets[$widget] = true;
+
+        $widget->bindEvent('filter.extendQuery', function($query, $scope): void {
+            if (array_get($scope->config, 'locationAware') === true
+                && (bool)$this->getConfig('applyScopeOnListQuery', true)
+            ) {
+                $this->locationApplyScope($query);
+            }
+        }, -1);
     }
 }

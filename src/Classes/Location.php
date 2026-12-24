@@ -46,7 +46,8 @@ class Location
 
     protected array $scheduleTimeslotCache = [];
 
-    protected static array $schedulesCache = [];
+    /** Request attribute holding this request's working schedules, by location, type and days. */
+    protected const string SCHEDULES_ATTRIBUTE = 'igniter.local.working_schedules';
 
     /**
      * The route parameter resolver callback.
@@ -208,6 +209,7 @@ class Location
         $this->orderTypes = null;
         $this->coveredArea = null;
         $this->scheduleTimeslotCache = [];
+        request()->attributes->remove(self::SCHEDULES_ATTRIBUTE);
         static::$locationSlugResolver = null;
     }
 
@@ -466,19 +468,23 @@ class Location
         return $this->getOrderType()->getScheduleRestriction() !== AbstractOrderType::ASAP_ONLY;
     }
 
+    /**
+     * The location's working schedule, built once per request. Kept on the request: the location
+     * service can outlive it, and in long-running workers such as Octane a schedule kept longer would
+     * miss changes to working hours and to overrides such as holidays.
+     */
     public function workingSchedule(string $type, null|int|array $days = null): WorkingSchedule
     {
-        $cacheKey = sprintf('%s.%s', $this->getModel()->getKey(), $type);
+        $cacheKey = sprintf('%s.%s.%s', $this->getModel()->getKey(), $type, json_encode($days));
 
-        if (isset(self::$schedulesCache[$cacheKey])) {
-            return self::$schedulesCache[$cacheKey];
+        $schedules = request()->attributes->get(self::SCHEDULES_ATTRIBUTE, []);
+
+        if (!isset($schedules[$cacheKey])) {
+            $schedules[$cacheKey] = $this->getModel()->newWorkingSchedule($type, $days);
+            request()->attributes->set(self::SCHEDULES_ATTRIBUTE, $schedules);
         }
 
-        $schedule = $this->getModel()->newWorkingSchedule($type, $days);
-
-        self::$schedulesCache[$cacheKey] = $schedule;
-
-        return $schedule;
+        return $schedules[$cacheKey];
     }
 
     //

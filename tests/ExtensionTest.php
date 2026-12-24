@@ -220,13 +220,16 @@ it('returns registered dashboard charts', function(): void {
         ->and($datasets['reports']['sets']['reviews']['permission'])->toBe('Admin.Reviews');
 });
 
-it('registers locations picker admin menus when running in admin', function(): void {
-    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturnTrue();
+it('registers locations picker admin menus whether or not booted in admin', function(bool $inAdmin): void {
+    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturn($inAdmin);
     $this->extension->boot();
     $menuItems = AdminMenu::getMainItems();
 
     expect($menuItems['locations'])->not->toBeNull();
-});
+})->with([
+    'booted in admin' => [true],
+    'booted outside admin' => [false],
+]);
 
 it('has the review messages the review forms use', function(string $key): void {
     expect(lang($key))->not->toBe($key);

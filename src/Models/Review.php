@@ -79,7 +79,8 @@ class Review extends Model
         'reservations' => Reservation::class,
     ];
 
-    public static $ratingScoreCache = [];
+    /** Request attribute holding this request's rating counts, by location. */
+    protected const string SCORES_ATTRIBUTE = 'igniter.local.review_scores';
 
     public static function getReviewableTypeOptions(): array
     {
@@ -190,7 +191,10 @@ class Review extends Model
             return null;
         }
 
-        if (!$ratings = array_get(self::$ratingScoreCache, $locationId)) {
+        $scores = request()->attributes->get(self::SCORES_ATTRIBUTE, []);
+
+        // Counted once per request: in long-running workers such as Octane, counts kept longer miss new reviews.
+        if (!$ratings = array_get($scores, $locationId)) {
             $ratings = DB::table('igniter_reviews')
                 ->selectRaw('SUM(delivery = 1) as dr1, SUM(delivery = 2) as dr2, SUM(delivery = 3) as dr3, SUM(delivery = 4) as dr4, SUM(delivery = 5) as dr5')
                 ->selectRaw('SUM(quality = 1) as qr1, SUM(quality = 2) as qr2, SUM(quality = 3) as qr3, SUM(quality = 4) as qr4, SUM(quality = 5) as qr5')
@@ -198,7 +202,8 @@ class Review extends Model
                 ->where('location_id', $locationId)
                 ->get()->toArray();
 
-            self::$ratingScoreCache[$locationId] = $ratings;
+            $scores[$locationId] = $ratings;
+            request()->attributes->set(self::SCORES_ATTRIBUTE, $scores);
         }
 
         $ratings = (array)array_shift($ratings);

@@ -7,6 +7,7 @@ namespace Igniter\Local\Tests\Http\Actions;
 use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Http\Actions\FormController;
 use Igniter\Admin\Http\Actions\ListController;
+use Igniter\Admin\Widgets\Lists;
 use Igniter\Cart\Models\Menu;
 use Igniter\Local\Facades\Location as LocationFacade;
 use Igniter\Local\Http\Actions\LocationAwareController;
@@ -157,3 +158,55 @@ it('applies absence location scope correctly', function($query, $expectedSql): v
     fn(): array => [Review::query(), 'or `location_id` is null'],
     fn(): array => [Menu::query(), ' or not exists (select * from `locations`'],
 ]);
+
+it('applies location scope to its own list and filter widgets', function(): void {
+    $this->controller->fireEvent('controller.beforeRemap');
+    $listWidget = $this->controller->asExtension(ListController::class)->makeLists()['list'];
+    $filterWidget = $this->controller->widgets['list_filter'];
+    $filterWidget->render();
+
+    LocationFacade::shouldReceive('currentOrAssigned')->andReturn([1, 2]);
+
+    $listQuery = Review::query();
+    $listWidget->fireEvent('list.extendQuery', [$listQuery]);
+
+    $filterQuery = Review::query();
+    $filterWidget->fireEvent('filter.extendQuery', [$filterQuery, $filterWidget->getScope('status')]);
+
+    expect($listQuery->toSql())->toContain('`location_id` in (?, ?)')
+        ->and($filterQuery->toSql())->toContain('`location_id` in (?, ?)');
+});
+
+it('does not add global list or filter listeners on each request', function(): void {
+    $listListeners = count(Event::getListeners('admin.list.extendQuery'));
+    $filterListeners = count(Event::getListeners('admin.filter.extendQuery'));
+
+    foreach ([1, 2] as $ignored) {
+        $controller = new ($this->controller::class);
+        $controller->fireEvent('controller.beforeRemap');
+    }
+
+    expect(count(Event::getListeners('admin.list.extendQuery')))->toBe($listListeners)
+        ->and(count(Event::getListeners('admin.filter.extendQuery')))->toBe($filterListeners);
+});
+
+it("does not apply an earlier request's location scope to a later request's list", function(): void {
+    // First request: a location-aware list page.
+    $this->controller->fireEvent('controller.beforeRemap');
+    $this->controller->asExtension(ListController::class)->makeLists();
+
+    // Next request on the same worker: a list made by a controller that is not location-aware.
+    $controller = new class extends AdminController {};
+    $widget = new Lists($controller, [
+        'alias' => 'list',
+        'model' => new Review,
+        'columns' => ['review_id' => ['label' => 'ID', 'type' => 'number']],
+    ]);
+
+    LocationFacade::shouldReceive('currentOrAssigned')->andReturn([1, 2]);
+
+    $query = Review::query();
+    $widget->fireSystemEvent('admin.list.extendQuery', [$query]);
+
+    expect($query->toSql())->not->toContain('`location_id`');
+});
